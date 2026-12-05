@@ -2,12 +2,70 @@
 #
 # SPDX-License-Identifier: MIT
 
+defmodule AshGraphLaw.Test.NoEngine.RaisingDataLaw do
+  @moduledoc false
+  def data(_subject, _admission), do: raise("boom data/2")
+  def steps(_subject, _admission), do: [%{"step" => "rdfs"}]
+end
+
+defmodule AshGraphLaw.Test.NoEngine.MalformedDataLaw do
+  @moduledoc false
+  def data(%Ash.Changeset{attributes: %{title: "junk_tuple"}}, _admission), do: {:ok, :junk}
+  def data(%Ash.Changeset{attributes: %{title: "non_binary"}}, _admission), do: {:ok, %{text: :atom, dialect: 123}}
+  def data(_subject, _admission), do: :bogus
+  def steps(_subject, _admission), do: [%{"step" => "rdfs"}]
+end
+
+defmodule AshGraphLaw.Test.NoEngine.BadLawNote do
+  @moduledoc false
+  use Ash.Resource,
+    domain: AshGraphLaw.Test.NoEngine.Domain,
+    data_layer: Ash.DataLayer.Ets,
+    extensions: [AshGraphLaw.Resource]
+
+  attributes do
+    uuid_primary_key :id
+    attribute :title, :string, public?: true
+  end
+
+  actions do
+    defaults [:read]
+
+    create :validate_raising do
+      accept [:title]
+      validate {AshGraphLaw.Validation.Admissible, admission: :raising_data}
+    end
+
+    create :validate_malformed do
+      accept [:title]
+      validate {AshGraphLaw.Validation.Admissible, admission: :malformed_data}
+    end
+
+    create :admit_raising do
+      accept [:title]
+      change {AshGraphLaw.Change.Admit, admission: :raising_data}
+    end
+
+    create :admit_malformed do
+      accept [:title]
+      change {AshGraphLaw.Change.Admit, admission: :malformed_data}
+    end
+  end
+
+  graphlaw do
+    runtime(timeout_ms: 1000)
+    admission(:raising_data, step: :rdfs, ceiling: :observe, law: AshGraphLaw.Test.NoEngine.RaisingDataLaw)
+    admission(:malformed_data, step: :rdfs, ceiling: :observe, law: AshGraphLaw.Test.NoEngine.MalformedDataLaw)
+  end
+end
+
 defmodule AshGraphLaw.Test.NoEngine.Domain do
   @moduledoc false
   use Ash.Domain, validate_config_inclusion?: false
 
   resources do
     resource AshGraphLaw.Test.NoEngine.Note
+    resource AshGraphLaw.Test.NoEngine.BadLawNote
   end
 end
 
@@ -171,6 +229,29 @@ defmodule AshGraphLaw.Ash.RefusalsWithoutEngineTest do
     test "its options are validated" do
       assert {:ok, _} = Preparation.Admit.init(admission: :entail)
       assert {:error, _} = Preparation.Admit.init([])
+    end
+  end
+
+  describe "law.data/2 safety in Change.Admit and Validation.Admissible" do
+    alias AshGraphLaw.Test.NoEngine.BadLawNote
+
+    test "raising law.data/2 refuses with :law_module_failed in both Change.Admit and Validation.Admissible" do
+      for action <- [:admit_raising, :validate_raising] do
+        assert {:error, error} =
+                 BadLawNote |> Ash.Changeset.for_create(action, %{title: "x"}) |> Ash.create()
+
+        assert Error.codes(error) == [:law_module_failed], inspect(action)
+      end
+    end
+
+    test "malformed law.data/2 return refuses with :law_module_failed instead of crashing or falling back to :default" do
+      for action <- [:admit_malformed, :validate_malformed],
+          title <- ["junk_tuple", "non_binary", "bogus_atom"] do
+        assert {:error, error} =
+                 BadLawNote |> Ash.Changeset.for_create(action, %{title: title}) |> Ash.create()
+
+        assert Error.codes(error) == [:law_module_failed], inspect({action, title})
+      end
     end
   end
 end

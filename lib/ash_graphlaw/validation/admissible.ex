@@ -225,9 +225,13 @@ defmodule AshGraphLaw.Validation.Admissible do
     |> law_projected()
   end
 
-  defp law_projected({:ok, %{text: _, dialect: _}} = ok), do: ok
+  defp law_projected({:ok, %{text: text, dialect: dialect}} = ok)
+       when is_binary(text) and is_binary(dialect),
+       do: ok
+
+  defp law_projected(:default), do: :default
   defp law_projected({:error, %Refusal{}} = error), do: error
-  defp law_projected(_other), do: :default
+  defp law_projected(other), do: {:error, Refusal.new(:law_module_failed, "law data/2 returned #{inspect(other)}")}
 
   defp steps(subject, %{law: law} = admission) when is_atom(law) and not is_nil(law) do
     case safe(fn -> law.steps(subject, admission) end, :law_module_failed) do

@@ -276,8 +276,17 @@ defmodule AshGraphLaw.Change.Admit do
 
   defp fetch_data(changeset, %Admission{} = admission, opts) do
     case law_data(changeset, admission) do
-      {:ok, data} -> {:ok, data}
-      :default -> projection_data(changeset, admission, opts)
+      {:ok, %{text: text, dialect: dialect} = data} when is_binary(text) and is_binary(dialect) ->
+        {:ok, data}
+
+      :default ->
+        projection_data(changeset, admission, opts)
+
+      {:error, %Refusal{} = refusal} ->
+        {:error, refusal}
+
+      other ->
+        {:error, Refusal.new(:law_module_failed, "law data/2 returned #{inspect(other)}")}
     end
   end
 
@@ -285,6 +294,10 @@ defmodule AshGraphLaw.Change.Admit do
     if Code.ensure_loaded?(law) and function_exported?(law, :data, 2),
       do: law.data(changeset, admission),
       else: :default
+  rescue
+    exception ->
+      {:error,
+       Refusal.new(:law_module_failed, Exception.message(exception), %{exception: inspect(exception.__struct__)})}
   end
 
   defp law_data(_changeset, _admission), do: :default
