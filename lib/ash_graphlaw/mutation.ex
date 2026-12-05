@@ -562,6 +562,7 @@ defmodule AshGraphLaw.Mutation do
     if :code.soft_purge(module) do
       true
     else
+      # SLEEP-CLASS: POLL-STEP (bounded: 40 retries x 25ms ~= 1s; observable: :code.soft_purge/1 returning true, i.e. no process still running old code)
       Process.sleep(25)
       soft_purge(module, retries - 1)
     end

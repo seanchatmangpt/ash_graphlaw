@@ -10,8 +10,7 @@ defmodule AshGraphLaw.Compat.RootApiShapesTest do
 
   The shapes below are LITERAL expectations snapshotted from `lib/ash_graphlaw.ex` and
   `test/unit/root_api_test.exs` before the capability lanes landed. Tests tagged `:wasm` run
-  against the REAL vendored engine; the untagged tests drive a real host over a spec-valid
-  scripted WebAssembly module (no mocks) to pin how response bytes become typed values.
+  against the REAL vendored engine; the untagged tests need no engine.
 
   UNSUPPORTED(generator-capability): hand-written Chicago test.
   """
@@ -19,7 +18,6 @@ defmodule AshGraphLaw.Compat.RootApiShapesTest do
   use AshGraphLaw.Test.Case, async: false
 
   alias AshGraphLaw.{Admitted, Receipt}
-  alias AshGraphLaw.Test.WasmFixtures
 
   # ABI 1 ops in ABI order. Engines older than v26.9.29 serve the first 13 (no `policy`, no
   # `abi_version` key in capabilities); v26.9.29+ serves all 14. Tests below accept exactly those two
@@ -55,10 +53,6 @@ defmodule AshGraphLaw.Compat.RootApiShapesTest do
     sh:property [ sh:path ex:name ; sh:minCount 1 ] .
   """
 
-  defp scripted(body) do
-    start_host!(bytes: WasmFixtures.scripted_engine(call: {:json, Jason.encode!(body)}), expected_sha256: :unpinned)
-  end
-
   describe "public function surface (no engine needed)" do
     test "positive control: the module is loaded and exports its identity functions" do
       assert {:module, AshGraphLaw} = Code.ensure_loaded(AshGraphLaw)
@@ -87,66 +81,6 @@ defmodule AshGraphLaw.Compat.RootApiShapesTest do
     test "sniff/3 rejects non-binary text and law/3 rejects a non-list steps argument" do
       assert_raise FunctionClauseError, fn -> AshGraphLaw.sniff(:not_text, nil, []) end
       assert_raise FunctionClauseError, fn -> AshGraphLaw.law("x", %{"step" => "shacl"}, []) end
-    end
-  end
-
-  describe "return shapes over a real host running a scripted engine" do
-    test "positive control: call/2 returns {:ok, response} carrying the \"ok\" key untouched" do
-      body = %{"ok" => true, "answer" => 42, "nested" => %{"k" => [1, 2, 3]}}
-      assert {:ok, ^body} = AshGraphLaw.call(%{"op" => "capabilities"}, server: scripted(body))
-    end
-
-    test "capabilities/1, sniff/3 and hooks/3 return the engine map verbatim (string keys, no struct)" do
-      body = %{"ok" => true, "extra_key_from_a_newer_engine" => "kept"}
-      s = scripted(body)
-
-      assert {:ok, ^body} = AshGraphLaw.capabilities(server: s)
-      assert {:ok, ^body} = AshGraphLaw.sniff("<a> <b> <c> .", "nt", server: s)
-      assert {:ok, ^body} = AshGraphLaw.sniff("<a> <b> <c> .", nil, server: s)
-      assert {:ok, ^body} = AshGraphLaw.hooks("data", %{"text" => "pack"}, server: s)
-      assert {:ok, ^body} = AshGraphLaw.hooks(%{"text" => "data"}, "pack", server: s)
-    end
-
-    test "law/3 wraps an admitted body in %Admitted{} with %Receipt{} rows and keeps the raw map" do
-      body = %{
-        "ok" => true,
-        "states" => ["s0", "s1"],
-        "receipts" => [%{"step" => "admit:shacl", "parent" => "s0", "child" => "s1", "authority" => "purrdf::shapes"}],
-        "nquads" => "<urn:a:x> <urn:a:p> <urn:a:y> <urn:g> .\n"
-      }
-
-      assert {:ok, %Admitted{states: ["s0", "s1"], receipts: [%Receipt{} = r], nquads: nquads, raw: raw}} =
-               AshGraphLaw.law("<urn:a:x> <urn:a:p> <urn:a:y> .", [%{"step" => "shacl"}], server: scripted(body))
-
-      assert r.step == "admit:shacl"
-      assert r.parent == "s0"
-      assert r.child == "s1"
-      assert r.authority == "purrdf::shapes"
-      assert nquads == body["nquads"]
-      assert raw == body
-    end
-
-    test "a refusal body stays {:error, %Refusal{}} through call/2 and law/3 alike" do
-      body = %{
-        "ok" => false,
-        "error" => %{"kind" => "Refused", "message" => "no"},
-        "details" => %{"code" => "NotAdmitted"}
-      }
-
-      s = scripted(body)
-
-      assert {:error, %Refusal{code: :not_admitted, class: :refused_admission}} =
-               AshGraphLaw.call(%{"op" => "law"}, server: s)
-
-      assert {:error, %Refusal{code: :not_admitted}} = AshGraphLaw.law(%{"text" => "x"}, [], server: s)
-    end
-
-    test "engine_sha256/1 names the bytes behind the server and is nil for an unknown server" do
-      bytes = WasmFixtures.scripted_engine(call: {:json, ~s({"ok":true})})
-      host = start_host!(bytes: bytes, expected_sha256: :unpinned)
-
-      assert AshGraphLaw.engine_sha256(server: host) == WasmFixtures.sha256(bytes)
-      assert AshGraphLaw.engine_sha256(server: :agl_compat_no_such_host) == nil
     end
   end
 

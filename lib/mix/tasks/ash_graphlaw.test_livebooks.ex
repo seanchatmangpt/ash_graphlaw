@@ -253,11 +253,22 @@ defmodule Mix.Tasks.AshGraphlaw.TestLivebooks do
   # The notebook's Pool is linked to its process; the supervisor stops with its parent. Wait for
   # the fixed names to free so the next notebook can start its own.
   defp await_teardown(attempts \\ 100) do
-    busy? = Enum.any?([AshGraphLaw.Pool, AshGraphLaw.Host], &Process.whereis/1)
+    still = Enum.filter([AshGraphLaw.Pool, AshGraphLaw.Host], &Process.whereis/1)
 
-    if busy? and attempts > 0 do
-      Process.sleep(10)
-      await_teardown(attempts - 1)
+    cond do
+      still == [] ->
+        :ok
+
+      attempts > 0 ->
+        # SLEEP-CLASS: POLL-STEP (100 attempts x 10ms; observable: Process.whereis/1 for Pool and Host)
+        Process.sleep(10)
+        await_teardown(attempts - 1)
+
+      true ->
+        Mix.raise(
+          "livebook teardown timed out: still registered after 100 attempts x 10ms: " <>
+            Enum.map_join(still, ", ", &inspect/1)
+        )
     end
   end
 

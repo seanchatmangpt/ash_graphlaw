@@ -41,6 +41,12 @@ defmodule Mix.Tasks.AshGraphlaw.VendorTest do
     cwd = File.cwd!()
     File.cd!(dir)
 
+    # On macOS File.cwd!/0 returns the real path (/private/var/...) while System.tmp_dir!/0 keeps
+    # the symlinked form (/var/...). The task derives its target from File.cwd!/0, so the context
+    # paths use the same real form; otherwise identical files compare unequal.
+    dir = File.cwd!()
+    priv = Path.join(dir, "priv/graphlaw")
+
     on_exit(fn ->
       File.cd!(cwd)
       File.rm_rf!(dir)
