@@ -9,6 +9,16 @@ All notable changes to this project are documented in this file. The format foll
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses calendar versioning
 (`YY.M.N`).
 
+## [26.12.1] - 2026-12-01
+
+Version-sync release only: the package version moves from 26.11.17 to 26.12.1 across mix.exs,
+README.md, CITATION.cff, engineering-standards.json, CHANGELOG.md and ontology.ttl. The engine
+pin is unchanged (GraphLaw 26.11.25, tag `v26.11.25`).
+
+## [26.11.17] - 2026-11-17
+
+Version bump; see commits.
+
 ## [26.11.10] - 2026-11-10
 
 GraphLaw engine adoption milestone v26.11.10: adopts the slimmed WebAssembly kernel

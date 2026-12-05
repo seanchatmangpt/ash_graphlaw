@@ -10,6 +10,7 @@ sparql:
 
     SELECT ?package_version ?graphlaw_version ?abi_version ?wasm_sha256 ?wasm_asset ?wasm_url ?marketplace_sha ?ggen_sha
            ?docs_url ?repository_url ?maintainer ?date_released ?coverage_threshold ?engine_release_tag
+           ?popcorn_profile ?popcorn_reject_modules
     WHERE {
       ?project a glx:Project ;
         glx:packageVersion ?package_version ;
@@ -26,6 +27,8 @@ sparql:
         glx:dateReleased ?date_released ;
         glx:coverageThreshold ?coverage_threshold ;
         glx:engineReleaseTag ?engine_release_tag .
+      OPTIONAL { ?project glx:popcornProfile ?popcorn_profile . }
+      OPTIONAL { ?project glx:popcornRejectedModules ?popcorn_reject_modules . }
     }
     ORDER BY ?package_version
   capabilities: |
@@ -81,11 +84,17 @@ defmodule AshGraphLaw do
     * `:timeout` - per-call timeout in milliseconds
     * `:signed_lease`, `:trusted_keys`, `:max_skew_secs`, `:lease`, `:unverified_lease`,
       `:now_unix` - authority material copied into `law/3` requests
-
+{% if popcorn_profile %}
+  Every call is dispatched through the `AshGraphLaw.Engine` seam: a configured engine
+  (`config :ash_graphlaw, :engine`) answers first; the host build defaults to the Wasmex
+  pool; under the Popcorn profile (`FMAM_POPCORN=1`) with no engine configured, calls
+  return the typed `:host_not_started` refusal instead of crashing on a missing host.
+{% endif %}
   Request maps use string keys, e.g. `%{"op" => "law"}`.
   """
 
-  alias AshGraphLaw.{Admitted, Host, Pool, Refusal}
+{% if popcorn_profile %}  alias AshGraphLaw.{Admitted, Engine, Refusal}
+{%- else %}  alias AshGraphLaw.{Admitted, Host, Pool, Refusal}{% endif %}
 
   @abi_version {{ abi_version }}
   @graphlaw_release "{{ graphlaw_version }}"
@@ -126,7 +135,11 @@ defmodule AshGraphLaw do
   """
   @spec engine_sha256(opts()) :: String.t() | nil
   def engine_sha256(opts \\ []) when is_list(opts) do
-    info =
+{% if popcorn_profile %}    case Engine.info(opts) do
+      {:ok, %{wasm_sha256: sha}} -> sha
+      _ -> nil
+    end
+{% else %}    info =
       case Keyword.get(opts, :server, Pool) do
         Pool -> Pool.info()
         server -> Host.info(server)
@@ -136,7 +149,7 @@ defmodule AshGraphLaw do
       {:ok, %{wasm_sha256: sha}} -> sha
       _ -> nil
     end
-  end
+{% endif %}  end
 
   @doc "Asks the engine which operations and dialects it supports."
   @spec capabilities(opts()) :: {:ok, map()} | {:error, Refusal.t()}
@@ -191,12 +204,18 @@ defmodule AshGraphLaw do
   defdelegate {{ cap.opName }}!(args, opts \\ []), to: AshGraphLaw.Capability.API
 {%- endif %}{% endfor %}
 
+{% if popcorn_profile %}  # The engine seam: on the host build this is the Wasmex pool/host exactly as before; under
+  # the Popcorn profile (FMAM_POPCORN=1) with no engine configured it returns the typed
+  # `:host_not_started` refusal instead of reaching for a host that cannot exist there.
   defp dispatch(request, opts) do
+    Engine.evaluate(request, opts)
+  end
+{%- else %}  defp dispatch(request, opts) do
     case Keyword.get(opts, :server, Pool) do
       Pool -> Pool.request(request, opts)
       server -> Host.request(server, request, opts)
     end
-  end
+  end{% endif %}
 
   defp classify({:ok, %{"ok" => true} = response}), do: {:ok, response}
 

@@ -155,7 +155,19 @@ jobs:
             ash-graphlaw-v1-${{ runner.os }}-quality-${{ hashFiles('.tool-versions', 'mix.lock') }}-
             ash-graphlaw-v1-${{ runner.os }}-quality-
       - run: mix deps.get
-      - name: Registry vendored copy matches ../graphlaw registry digest
+      # actions/checkout cannot write outside the workspace, so the sibling checkout lives at
+      # $GITHUB_WORKSPACE/graphlaw and the script is pointed at it via GRAPHLAW_REGISTRY_DIR.
+      - name: Check out graphlaw (registry source)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: seanchatmangpt/graphlaw
+          # TODO(pin): tag v26.11.25 inferred from graphlaw CHANGELOG release entry; tag existence unverified.
+          ref: v26.11.25
+          path: graphlaw
+          persist-credentials: false
+      - name: Registry vendored copy matches graphlaw registry digest
+        env:
+          GRAPHLAW_REGISTRY_DIR: ${{ github.workspace }}/graphlaw/registry
         run: scripts/vendor_registry.sh --check
       - name: Registry block in ontology.ttl matches the vendored registry
         run: scripts/import_registry.sh --check

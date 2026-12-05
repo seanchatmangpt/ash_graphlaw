@@ -8,7 +8,7 @@ defmodule AshGraphLaw.MixProject do
 
   # Bound to glx:packageVersion in ontology.ttl (rendered by ggen). Never edit here; edit the ontology
   # and run scripts/ggen_sync.sh. The tag pushed for a release must equal this string with a `v` prefix.
-  @version "26.11.17"
+  @version "26.12.1"
   @name "AshGraphLaw"
   @description "GraphLaw WASM admission engine for Ash Framework: derives and validates, never authorizes"
   @github_url "https://github.com/seanchatmangpt/ash_graphlaw"
@@ -24,6 +24,7 @@ defmodule AshGraphLaw.MixProject do
       package: package(),
       deps: deps(),
       elixirc_paths: elixirc_paths(Mix.env()),
+      elixirc_options: elixirc_options(),
       docs: &docs/0,
       dialyzer: dialyzer(),
       test_coverage: test_coverage(),
@@ -78,8 +79,73 @@ defmodule AshGraphLaw.MixProject do
     ]
   end
 
-  defp elixirc_paths(:test), do: ["lib", "test/support"]
-  defp elixirc_paths(_), do: ["lib"]
+  # FMAM_POPCORN=1 selects the Popcorn profile (the mechanism ash_a2a, ash_r2rml and ash_pplan
+  # already share): only pure Elixir compiles. The rejected files are every module that touches
+  # the Wasmex host, the file system or a shell-out, so the compiled set holds no `Wasmex`, no
+  # `File.`, no `System.cmd` and no sockets. Host builds (FMAM_POPCORN unset) are unchanged.
+  @popcorn_rejected ~w(
+    lib/ash_graphlaw/application.ex
+    lib/ash_graphlaw/host.ex
+    lib/ash_graphlaw/engine_load.ex
+    lib/ash_graphlaw/wasm_config.ex
+    lib/ash_graphlaw/abi.ex
+    lib/ash_graphlaw/cgap_bridge.ex
+    lib/ash_graphlaw/parity.ex
+    lib/ash_graphlaw/mutation.ex
+    lib/ash_graphlaw/mutation/runner.ex
+    lib/ash_graphlaw/mutation/catalog.ex
+  )
+
+  defp fmam_popcorn?, do: System.get_env("FMAM_POPCORN") == "1"
+
+  defp elixirc_paths(env) do
+    cond do
+      fmam_popcorn?() ->
+        rejected =
+          @popcorn_rejected
+          |> MapSet.new()
+          |> MapSet.union(MapSet.new(Path.wildcard("lib/mix/**/*.ex")))
+
+        paths =
+          "lib/**/*.ex"
+          |> Path.wildcard()
+          |> Enum.reject(&MapSet.member?(rejected, &1))
+
+        if env == :test, do: ["test/support" | paths], else: paths
+
+      env == :test ->
+        ["lib", "test/support"]
+
+      true ->
+        ["lib"]
+    end
+  end
+
+  # The Popcorn build rejects the host modules above, but two compiled pure files keep pointing
+  # at them: the facade's `AshGraphLaw.Host.request/info` dispatch and `TwoStageLake`'s
+  # `CgapBridge.blake3_hash/1`. Those references are suppressed here (not edited in files this
+  # profile does not own); at runtime they die loudly with :undef -- the pure path is the engine
+  # seam (`AshGraphLaw.Engine`), which refuses with a typed `%AshGraphLaw.Refusal{}` instead.
+  defp elixirc_options do
+    if fmam_popcorn?() do
+      [
+        no_warn_undefined: [
+          AshGraphLaw.Application,
+          AshGraphLaw.Host,
+          AshGraphLaw.EngineLoad,
+          AshGraphLaw.WasmConfig,
+          AshGraphLaw.ABI,
+          AshGraphLaw.CgapBridge,
+          AshGraphLaw.Parity,
+          AshGraphLaw.Mutation,
+          AshGraphLaw.Mutation.Runner,
+          AshGraphLaw.Mutation.Catalog
+        ]
+      ]
+    else
+      []
+    end
+  end
 
   def docs do
     [
@@ -216,15 +282,25 @@ defmodule AshGraphLaw.MixProject do
   end
 
   def application do
-    [
-      mod: {AshGraphLaw.Application, []},
-      extra_applications: [:logger, :crypto]
-    ]
+    if fmam_popcorn?() do
+      # No supervisor under Popcorn: there is no Wasmex host to start.
+      [extra_applications: [:logger, :crypto]]
+    else
+      [
+        mod: {AshGraphLaw.Application, []},
+        extra_applications: [:logger, :crypto]
+      ]
+    end
   end
 
   # Every constraint records why it is what it is. Runtime deps are kept to the minimum the admission host
   # needs; every tool is dev/test-only with runtime: false so nothing analytic ships in a release.
+  # FMAM_POPCORN=1 resolves a pure-Elixir subset: no wasmex, so no NIF and no Wasmtime host.
   defp deps do
+    if fmam_popcorn?(), do: popcorn_deps(), else: full_deps()
+  end
+
+  defp popcorn_deps do
     [
       # Floor 3.33.11 is the first release whose Ash.Resource.Info surface this extension is tested against.
       {:ash, "~> 3.33 and >= 3.33.11"},
@@ -232,9 +308,26 @@ defmodule AshGraphLaw.MixProject do
       {:spark, "~> 2.7"},
       # Evidence and receipts are JSON; ~> 1.4 is the line every ~/ash_* sibling resolves.
       {:jason, "~> 1.4"},
-      # The WASM host. 0.15.x pins the wasmtime/WASI surface allowlisted in priv/graphlaw/MANIFEST.json;
-      # a minor bump requires re-running `mix ash_graphlaw.verify` against the pinned engine.
-      {:wasmex, "~> 0.15.1"},
+      # Telemetry events are emitted by the admission change; ~> 1.0 is the stable API.
+      {:telemetry, "~> 1.0"},
+      # Optional: AshGraphLaw.Reactor steps compile only when Reactor.Step is loadable in the consumer.
+      {:reactor, "~> 1.0", optional: true},
+      # Optional: only the `mix ash_graphlaw.install` task needs it, and only in the consuming project.
+      {:igniter, ">= 0.6.29 and < 1.0.0-0", optional: true}
+    ]
+  end
+
+  defp full_deps do
+    [
+      # Floor 3.33.11 is the first release whose Ash.Resource.Info surface this extension is tested against.
+      {:ash, "~> 3.33 and >= 3.33.11"},
+      # Spark 2.7 introduced the entity/section options the DSL (singleton_entity_keys) relies on.
+      {:spark, "~> 2.7"},
+      # Evidence and receipts are JSON; ~> 1.4 is the line every ~/ash_* sibling resolves.
+      {:jason, "~> 1.4"},
+      # The WASM host. 0.18.x matches graphlaw_ex ~> 0.18.1 (V2611-047: 0.15.x vs 0.18.x were disjoint);
+      # re-run `mix ash_graphlaw.verify` against the pinned engine after the bump (needs mix deps.update wasmex).
+      {:wasmex, ">= 0.15.1 and < 0.19.0"},
       # Telemetry events are emitted by the host and admission change; ~> 1.0 is the stable API.
       {:telemetry, "~> 1.0"},
       # Optional: AshGraphLaw.Reactor steps compile only when Reactor.Step is loadable in the consumer.

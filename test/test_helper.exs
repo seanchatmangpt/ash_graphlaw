@@ -24,21 +24,38 @@
 
 excluded = [:slow]
 
-wasm_path = AshGraphLaw.WasmConfig.wasm_path([])
+popcorn? =
+  System.get_env("FMAM_POPCORN") == "1" or
+    not Code.ensure_loaded?(AshGraphLaw.WasmConfig) or
+    not Code.ensure_loaded?(AshGraphLaw.EngineLoad)
+
+excluded =
+  if popcorn? do
+    IO.puts(:stderr, "[host] EXCLUDING :host -- Popcorn build (FMAM_POPCORN=1 or host modules absent)")
+    [:host | excluded]
+  else
+    excluded
+  end
 
 wasm_verdict =
-  case File.read(wasm_path) do
-    {:error, reason} ->
-      {:unavailable, "#{wasm_path} is not readable (#{inspect(reason)}); run `mix ash_graphlaw.vendor`"}
+  if popcorn? do
+    {:unavailable, "Popcorn build (FMAM_POPCORN=1 or host modules absent)"}
+  else
+    wasm_path = AshGraphLaw.WasmConfig.wasm_path([])
 
-    {:ok, bytes} ->
-      case AshGraphLaw.EngineLoad.admit(bytes, []) do
-        {:ok, _admitted} ->
-          :ok
+    case File.read(wasm_path) do
+      {:error, reason} ->
+        {:unavailable, "#{wasm_path} is not readable (#{inspect(reason)}); run `mix ash_graphlaw.vendor`"}
 
-        {:error, refusal} ->
-          {:unavailable, "#{wasm_path} refused by the engine gate (#{refusal.code}): #{refusal.message}"}
-      end
+      {:ok, bytes} ->
+        case AshGraphLaw.EngineLoad.admit(bytes, []) do
+          {:ok, _admitted} ->
+            :ok
+
+          {:error, refusal} ->
+            {:unavailable, "#{wasm_path} refused by the engine gate (#{refusal.code}): #{refusal.message}"}
+        end
+    end
   end
 
 excluded =

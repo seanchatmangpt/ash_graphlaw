@@ -6,7 +6,7 @@ SPDX-License-Identifier: MIT
 
 # REPRODUCE
 
-Rebuild `26.9.30` from its pins and compare. Each step names its input and the check that can fail.
+Rebuild `26.12.1` from its pins and compare. Each step names its input and the check that can fail.
 Running these is a separate act from reading them: until a step is run and its output kept, its
 result here is UNKNOWN.
 
@@ -14,8 +14,8 @@ result here is UNKNOWN.
 
 | Input | Where | Value |
 |---|---|---|
-| Library version | `mix.exs`, `glx:packageVersion` | `26.11.10` |
-| Engine release | `glx:engineReleaseTag`, `priv/graphlaw/MANIFEST.json` | `v26.11.10`, sha256 `62cd95d4ef7294dcd5976a2f685b71580bb834816e9f4bba0d13d5555e35c8f8` |
+| Library version | `mix.exs`, `glx:packageVersion` | `26.12.1` |
+| Engine release | `glx:engineReleaseTag`, `priv/graphlaw/MANIFEST.json` | `v26.11.25`, sha256 `9aebf9f3c99207af9cb3294aa211d68a26d95fd9f0c569a257bec80f147037b3` |
 | Capability registry | `glx:registrySha256`, `priv/graphlaw/capability-registry.json` | `registry_blake3` (b3sum) of the vendored file, carried as the `blake3:` literal |
 | Marketplace | `glx:marketplaceSha`, `vendor/ggen-marketplace/.pin` | commit that carries both packs |
 | Generator | `glx:ggenSha` | ggen commit the projections were produced with |

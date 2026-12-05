@@ -4,7 +4,7 @@
 
 defmodule AshGraphLaw do
   @moduledoc """
-  Ash/BEAM membrane over GraphLaw's WASI ABI 1 (release v26.11.10).
+  Ash/BEAM membrane over GraphLaw's WASI ABI 1 (release v26.11.25).
 
   GraphLaw derives and validates; it never authorizes. This library transports requests
   to the pinned `graphlaw.wasm` engine and projects the outcome as typed values:
@@ -26,13 +26,18 @@ defmodule AshGraphLaw do
     * `:signed_lease`, `:trusted_keys`, `:max_skew_secs`, `:lease`, `:unverified_lease`,
       `:now_unix` - authority material copied into `law/3` requests
 
+  Every call is dispatched through the `AshGraphLaw.Engine` seam: a configured engine
+  (`config :ash_graphlaw, :engine`) answers first; the host build defaults to the Wasmex
+  pool; under the Popcorn profile (`FMAM_POPCORN=1`) with no engine configured, calls
+  return the typed `:host_not_started` refusal instead of crashing on a missing host.
+
   Request maps use string keys, e.g. `%{"op" => "law"}`.
   """
 
-  alias AshGraphLaw.{Admitted, Host, Pool, Refusal}
+  alias AshGraphLaw.{Admitted, Engine, Refusal}
 
   @abi_version 1
-  @graphlaw_release "26.11.10"
+  @graphlaw_release "26.11.25"
   @auth_keys [:signed_lease, :trusted_keys, :max_skew_secs, :lease, :unverified_lease, :now_unix]
 
   @typedoc "Data payload: a bare text string or an engine data spec map (`text`, `dialect`)."
@@ -70,13 +75,7 @@ defmodule AshGraphLaw do
   """
   @spec engine_sha256(opts()) :: String.t() | nil
   def engine_sha256(opts \\ []) when is_list(opts) do
-    info =
-      case Keyword.get(opts, :server, Pool) do
-        Pool -> Pool.info()
-        server -> Host.info(server)
-      end
-
-    case info do
+    case Engine.info(opts) do
       {:ok, %{wasm_sha256: sha}} -> sha
       _ -> nil
     end
@@ -249,11 +248,11 @@ defmodule AshGraphLaw do
   @spec policy!(keyword() | map(), opts()) :: term()
   defdelegate policy!(args, opts \\ []), to: AshGraphLaw.Capability.API
 
+  # The engine seam: on the host build this is the Wasmex pool/host exactly as before; under
+  # the Popcorn profile (FMAM_POPCORN=1) with no engine configured it returns the typed
+  # `:host_not_started` refusal instead of reaching for a host that cannot exist there.
   defp dispatch(request, opts) do
-    case Keyword.get(opts, :server, Pool) do
-      Pool -> Pool.request(request, opts)
-      server -> Host.request(server, request, opts)
-    end
+    Engine.evaluate(request, opts)
   end
 
   defp classify({:ok, %{"ok" => true} = response}), do: {:ok, response}

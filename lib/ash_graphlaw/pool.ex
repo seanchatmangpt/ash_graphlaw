@@ -62,6 +62,12 @@ defmodule AshGraphLaw.Pool do
 
   alias AshGraphLaw.Refusal
 
+  # The Popcorn build (FMAM_POPCORN=1) rejects host.ex -- it expands Wasmex structs -- while
+  # this module stays compiled so the facade keeps its routing. The references below are
+  # runtime atoms there: with no host process ever registered, `request/2` and `info/1` still
+  # answer the typed `:host_not_started` refusal instead of crashing.
+  @compile {:no_warn_undefined, AshGraphLaw.Host}
+
   @registry AshGraphLaw.Pool.Registry
   @host AshGraphLaw.Host
 

@@ -30,25 +30,56 @@ defmodule AshGraphLaw.Capability.CanonicalJSON do
     "sha256:" <> Base.encode16(:crypto.hash(:sha256, encode(term)), case: :lower)
   end
 
-  @doc ~s|`"blake3:<hex>"` of the canonical bytes of `term` (external `b3sum`).|
+  # The BLAKE3 hasher is injected: `config :ash_graphlaw, :blake3_hasher` accepts a 1-arity fun
+  # or an `{m, f, a}` receiving the canonical bytes and returning the 64-char lowercase hex
+  # digest. The host default is the `b3sum` shell-out (`AshGraphLaw.Host.b3sum_digest/1`,
+  # moved verbatim out of this file) so host behavior is byte-identical while this module stays
+  # free of `File`/`System.cmd` and compiles under the Popcorn profile (FMAM_POPCORN=1).
+  @host_hasher {AshGraphLaw.Host, :b3sum_digest, []}
+
+  @doc ~s|`"blake3:<hex>"` of the canonical bytes of `term` (injected hasher; host default is external `b3sum`).|
   @spec blake3(json()) :: String.t()
   def blake3(term) do
-    path = Path.join(System.tmp_dir!(), "ash-graphlaw-canonical-#{System.unique_integer([:positive])}")
+    bytes = encode(term)
 
-    try do
-      File.write!(path, encode(term))
-
-      case System.cmd("b3sum", [path], stderr_to_stdout: true) do
-        {out, 0} ->
-          "blake3:" <> (out |> String.split() |> List.first())
-
-        {out, code} ->
-          raise ArgumentError,
-            message: "b3sum failed (exit #{code}): #{String.trim(out)}"
-      end
-    after
-      File.rm(path)
+    case Application.get_env(:ash_graphlaw, :blake3_hasher, :default) do
+      :default -> host_blake3(bytes)
+      nil -> raise ArgumentError, message: no_hasher_message()
+      fun when is_function(fun, 1) -> wrap_digest(fun.(bytes))
+      {m, f, a} when is_atom(m) and is_atom(f) and is_list(a) -> wrap_digest(apply(m, f, [bytes | a]))
     end
+  end
+
+  defp host_blake3(bytes) do
+    {m, f, a} = @host_hasher
+
+    if Code.ensure_loaded?(m) and function_exported?(m, f, length(a) + 1) do
+      wrap_digest(apply(m, f, [bytes | a]))
+    else
+      raise ArgumentError, message: no_hasher_message()
+    end
+  end
+
+  # A hasher result that is not the canonical 64-char lowercase hex form is a loud error, never
+  # a silently wrapped fake digest.
+  defp wrap_digest(digest) when is_binary(digest) do
+    if Regex.match?(~r/\A[0-9a-f]{64}\z/, digest) do
+      "blake3:" <> digest
+    else
+      raise ArgumentError,
+        message: "the injected BLAKE3 hasher returned #{inspect(digest)}; expected 64 lowercase hex chars"
+    end
+  end
+
+  defp wrap_digest(other) do
+    raise ArgumentError,
+      message: "the injected BLAKE3 hasher returned #{inspect(other)}; expected a 64-char lowercase hex string"
+  end
+
+  defp no_hasher_message do
+    "no BLAKE3 hasher is available: this build has no host hasher (b3sum) and none is " <>
+      "injected; set config :ash_graphlaw, :blake3_hasher to a 1-arity fun or {m, f, a} " <>
+      "taking the canonical bytes and returning the 64-char lowercase hex digest"
   end
 
   @doc """

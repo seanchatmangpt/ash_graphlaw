@@ -43,6 +43,13 @@ SELECT ?problem ?focus ?detail WHERE {
     BIND(CONCAT("consumer pin ", STR(?pin), " != imported digest ", STR(?imp)) AS ?detail)
   }
   UNION {
+    ?focus a glx:Project ; glx:graphLawVersion ?pv .
+    ?reg a gac:Registry ; gac:graphlawVersion ?rv .
+    FILTER (STR(?pv) != STR(?rv))
+    BIND("registry_engine_version_drift" AS ?problem)
+    BIND(CONCAT("ontology glx:graphLawVersion ", STR(?pv), " != registry gac:graphlawVersion ", STR(?rv)) AS ?detail)
+  }
+  UNION {
     ?focus a gac:Registry ; gac:opCount ?n .
     { SELECT (COUNT(DISTINCT ?c) AS ?actual) WHERE { ?c a gac:Capability } }
     FILTER (xsd:integer(?n) != ?actual)

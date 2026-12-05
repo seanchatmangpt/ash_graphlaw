@@ -86,6 +86,13 @@ SELECT ?problem ?focus ?detail WHERE {
     BIND(CONCAT(STR(?pv), " vs ", STR(?d)) AS ?detail)
   }
   UNION {
+    # Version of record (operator ruling): the engine version is 26.11.25.
+    ?focus a glx:Project ; glx:graphLawVersion ?v .
+    FILTER (STR(?v) != "26.11.25")
+    BIND("engine_version_not_of_record" AS ?problem)
+    BIND(CONCAT(STR(?v), " != 26.11.25") AS ?detail)
+  }
+  UNION {
     ?focus a glx:Project ; glx:coverageThreshold ?c .
     FILTER (!(xsd:integer(?c) >= 1 && xsd:integer(?c) <= 100))
     BIND("coverage_threshold_out_of_range" AS ?problem)

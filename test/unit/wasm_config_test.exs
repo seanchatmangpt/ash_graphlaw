@@ -10,7 +10,7 @@ defmodule AshGraphLaw.WasmConfigTest do
   alias AshGraphLaw.WasmConfig
 
   # The pin is read from the shipped manifest; one literal control (below) guards the manifest itself.
-  @literal_pin "62cd95d4ef7294dcd5976a2f685b71580bb834816e9f4bba0d13d5555e35c8f8"
+  @literal_pin "9aebf9f3c99207af9cb3294aa211d68a26d95fd9f0c569a257bec80f147037b3"
   @pin "priv/graphlaw/MANIFEST.json" |> File.read!() |> Jason.decode!() |> get_in(["artifact", "sha256"])
   @env "GRAPHLAW_WASM_PATH"
 
@@ -46,7 +46,7 @@ defmodule AshGraphLaw.WasmConfigTest do
 
   @vendored Application.app_dir(:ash_graphlaw, "priv/graphlaw/graphlaw.wasm")
 
-  test "literal-pin control: the manifest pin is the GraphLaw v26.11.10 release asset digest" do
+  test "literal-pin control: the manifest pin is the GraphLaw v26.11.25 release asset digest" do
     assert @pin == @literal_pin
     assert WasmConfig.pinned_sha256() == @literal_pin
   end
@@ -84,7 +84,7 @@ defmodule AshGraphLaw.WasmConfigTest do
   end
 
   describe "pinned_sha256/0" do
-    test "is the GraphLaw v26.11.10 release asset digest" do
+    test "is the GraphLaw v26.11.25 release asset digest" do
       assert WasmConfig.pinned_sha256() == @pin
     end
 

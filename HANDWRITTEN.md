@@ -67,6 +67,12 @@ rows below are the Ash, Reactor, telemetry and Mix idioms no pack template emits
 | `lib/ash_graphlaw/parity.ex` | no pack template emits a capability parity court |
 | `lib/mix/tasks/ash_graphlaw.parity.ex` | no pack template emits a Mix task |
 
+## Residue added for the Popcorn engine seam (v26.11.27)
+
+| path | reason |
+|---|---|
+| `lib/ash_graphlaw/engine.ex` | no pack template emits a pure-Elixir engine seam (evaluate dispatch: host default Pool, Popcorn typed refusal) |
+
 ## Pack pin and registry state (marketplace f897c7b4)
 
 - `glx:marketplaceSha` is `f897c7b4e748088358ace194e077c44ab572c364`. The pack gates 110-170 (models,

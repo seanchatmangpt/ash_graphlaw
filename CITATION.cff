@@ -3,8 +3,8 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 title: "ash_graphlaw"
-version: "26.11.10"
-date-released: "2026-11-10"
+version: "26.12.1"
+date-released: "2026-12-01"
 license: MIT
 type: software
 authors:

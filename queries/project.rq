@@ -6,6 +6,7 @@ PREFIX glx: <https://graphlaw.dev/ash#>
 
 SELECT ?package_version ?graphlaw_version ?abi_version ?wasm_sha256 ?wasm_asset ?wasm_url ?marketplace_sha ?ggen_sha
        ?docs_url ?repository_url ?maintainer ?date_released ?coverage_threshold ?engine_release_tag
+       ?popcorn_profile ?popcorn_reject_modules
 WHERE {
   ?project a glx:Project ;
     glx:packageVersion ?package_version ;
@@ -22,5 +23,7 @@ WHERE {
     glx:dateReleased ?date_released ;
     glx:coverageThreshold ?coverage_threshold ;
     glx:engineReleaseTag ?engine_release_tag .
+  OPTIONAL { ?project glx:popcornProfile ?popcorn_profile . }
+  OPTIONAL { ?project glx:popcornRejectedModules ?popcorn_reject_modules . }
 }
 ORDER BY ?package_version

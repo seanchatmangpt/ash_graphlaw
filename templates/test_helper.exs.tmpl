@@ -10,6 +10,7 @@ sparql:
 
     SELECT ?package_version ?graphlaw_version ?abi_version ?wasm_sha256 ?wasm_asset ?wasm_url ?marketplace_sha ?ggen_sha
            ?docs_url ?repository_url ?maintainer ?date_released ?coverage_threshold ?engine_release_tag
+           ?popcorn_profile ?popcorn_reject_modules
     WHERE {
       ?project a glx:Project ;
         glx:packageVersion ?package_version ;
@@ -26,6 +27,8 @@ sparql:
         glx:dateReleased ?date_released ;
         glx:coverageThreshold ?coverage_threshold ;
         glx:engineReleaseTag ?engine_release_tag .
+      OPTIONAL { ?project glx:popcornProfile ?popcorn_profile . }
+      OPTIONAL { ?project glx:popcornRejectedModules ?popcorn_reject_modules . }
     }
     ORDER BY ?package_version
 for_each: project
@@ -57,18 +60,35 @@ force: true
 
 excluded = [:slow]
 
-wasm_path = AshGraphLaw.WasmConfig.wasm_path([])
+popcorn? =
+  System.get_env("FMAM_POPCORN") == "1" or
+    not Code.ensure_loaded?(AshGraphLaw.WasmConfig) or
+    not Code.ensure_loaded?(AshGraphLaw.EngineLoad)
+
+excluded =
+  if popcorn? do
+    IO.puts(:stderr, "[host] EXCLUDING :host -- Popcorn build (FMAM_POPCORN=1 or host modules absent)")
+    [:host | excluded]
+  else
+    excluded
+  end
 
 wasm_verdict =
-  case File.read(wasm_path) do
-    {:error, reason} ->
-      {:unavailable, "#{wasm_path} is not readable (#{inspect(reason)}); run `mix ash_graphlaw.vendor`"}
+  if popcorn? do
+    {:unavailable, "Popcorn build (FMAM_POPCORN=1 or host modules absent)"}
+  else
+    wasm_path = AshGraphLaw.WasmConfig.wasm_path([])
 
-    {:ok, bytes} ->
-      case AshGraphLaw.EngineLoad.admit(bytes, []) do
-        {:ok, _admitted} -> :ok
-        {:error, refusal} -> {:unavailable, "#{wasm_path} refused by the engine gate (#{refusal.code}): #{refusal.message}"}
-      end
+    case File.read(wasm_path) do
+      {:error, reason} ->
+        {:unavailable, "#{wasm_path} is not readable (#{inspect(reason)}); run `mix ash_graphlaw.vendor`"}
+
+      {:ok, bytes} ->
+        case AshGraphLaw.EngineLoad.admit(bytes, []) do
+          {:ok, _admitted} -> :ok
+          {:error, refusal} -> {:unavailable, "#{wasm_path} refused by the engine gate (#{refusal.code}): #{refusal.message}"}
+        end
+    end
   end
 
 excluded =

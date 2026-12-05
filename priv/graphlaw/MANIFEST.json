@@ -1,11 +1,11 @@
 {
   "schema": "ash_graphlaw.graphlaw.manifest/v1",
-  "graphlaw_version": "26.11.10",
+  "graphlaw_version": "26.11.25",
   "abi_version": 1,
   "artifact": {
     "file": "graphlaw.wasm",
-    "sha256": "62cd95d4ef7294dcd5976a2f685b71580bb834816e9f4bba0d13d5555e35c8f8",
-    "url": "https://github.com/seanchatmangpt/graphlaw/releases/download/v26.11.10/graphlaw.wasm"
+    "sha256": "9aebf9f3c99207af9cb3294aa211d68a26d95fd9f0c569a257bec80f147037b3",
+    "url": "https://github.com/seanchatmangpt/graphlaw/releases/download/v26.11.25/graphlaw.wasm"
   },
   "host_abi": {
     "exports": ["gl_alloc", "gl_call", "gl_free", "memory"],

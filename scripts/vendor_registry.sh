@@ -35,6 +35,11 @@ done
 files="capability-registry.json capability-registry.ttl op-examples.json"
 dest="priv/graphlaw"
 
+[ -d "$from" ] || {
+  echo "SUBJECT_MISSING(registry source directory absent: $from; check out seanchatmangpt/graphlaw as a sibling, or set GRAPHLAW_REGISTRY_DIR / pass --from DIR)" >&2
+  exit 2
+}
+
 for f in $files; do
   [ -f "$from/$f" ] || { echo "REFUSED(registry_source_absent: $from/$f)" >&2; exit 2; }
 done

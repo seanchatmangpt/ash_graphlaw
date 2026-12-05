@@ -8,7 +8,7 @@
 # Installer smoke: run the REAL `mix ash_graphlaw.install --target My.Res` task in a scratch Igniter
 # project OUTSIDE this repository and assert on the resulting files.
 #
-#   scripts/installer_smoke.sh [--scratch DIR] [--keep] [--compile]
+#   scripts/installer_smoke.sh [--scratch DIR] [--keep] [--no-compile]
 #
 # Checks (each prints PASS/FAIL with the evidence):
 #   1. --target My.Res adds AshGraphLaw.Resource to the resource's `extensions:`
@@ -16,7 +16,7 @@
 #   3. mix.exs gains the wasmex dependency
 #   4. a second run leaves every file byte-identical (idempotent)
 #   5. a run WITHOUT --target prints the manual notice and leaves the resource byte-identical
-#   6. (--compile) the patched scratch project compiles
+#   6. the patched scratch project compiles (default; skipped by --no-compile)
 #
 # Exit status: 0 when every executed check passes, 1 when any check fails, 2 on a setup error.
 # A failing check 1 with a SyntaxError is the known installer defect: the fix belongs in
@@ -27,13 +27,14 @@ set -uo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 scratch=""
 keep=0
-compile=0
+compile=1
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --scratch) scratch="${2:?--scratch needs a directory}"; shift 2 ;;
     --keep) keep=1; shift ;;
     --compile) compile=1; shift ;;
+    --no-compile) compile=0; shift ;;
     -h | --help) sed -n '5,26p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
@@ -197,7 +198,11 @@ fi
 
 echo
 if [ "$failures" -eq 0 ]; then
-  echo "installer smoke: all checks passed"
+  if [ "$compile" -eq 1 ]; then
+    echo "installer smoke: all checks passed"
+  else
+    echo "installer smoke: PASS (no compile; compile step NOT run)"
+  fi
   exit 0
 fi
 echo "installer smoke: $failures check(s) failed"
