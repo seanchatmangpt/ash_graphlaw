@@ -1,0 +1,268 @@
+# SPDX-FileCopyrightText: 2026 ash_graphlaw contributors <https://github.com/seanchatmangpt/ash_graphlaw/graphs/contributors>
+#
+# SPDX-License-Identifier: MIT
+
+defmodule AshGraphLaw.SqlRdfGate do
+  @moduledoc """
+  SQLRDF-17 structural admission gate for SQL-over-RDF queries.
+
+  Structurally refuses raw SQL strings (`SELECT`, `INSERT`, `UPDATE`, `DELETE`, `DROP`, `WITH`)
+  with `{:error, %{standing: "REFUSED", code: "SQLRDF-17"}}` and admits only structured
+  `sql-ast.ttl` RDF AST query maps, sealing accepted queries with a deterministic SHA-256 digest
+  and receipt metadata.
+
+  When `graphlaw.wasm` is available, admitted queries can route execution through
+  `AshGraphLaw.Capability.DuckDB` (`AshGraphLaw.Capability.DuckDB.run/2`); otherwise the gate
+  records deterministic local SHA-256 receipt metadata (`algorithm: "sha256"`,
+  `digest: "sha256:<hex>"`), matching the exact `:crypto.hash(:sha256, ...)` bytes computed.
+  """
+
+  alias AshGraphLaw.Capability.DuckDB
+
+  @code "SQLRDF-17"
+  @required_schema "sql-ast.ttl"
+  @local_digest_algorithm "sha256"
+  @raw_sql_regex ~r/\b(SELECT|INSERT|UPDATE|DELETE|DROP|WITH)\b/i
+
+  @type refusal :: %{
+          required(:standing) => String.t(),
+          required(:code) => String.t(),
+          optional(:reason) => String.t(),
+          optional(:broken_term) => atom()
+        }
+
+  @type receipt_metadata :: %{
+          algorithm: String.t(),
+          digest: String.t(),
+          standing: String.t(),
+          code: String.t(),
+          capability: module(),
+          engine: :graphlaw_wasm | :local
+        }
+
+  @type sealed_query :: %{
+          standing: String.t(),
+          code: String.t(),
+          schema: String.t(),
+          digest: String.t(),
+          sha256: String.t(),
+          route: :graphlaw_wasm | :local,
+          receipt: receipt_metadata(),
+          query: map()
+        }
+
+  @doc """
+  Admits a structured `sql-ast.ttl` RDF AST query map and seals it with a deterministic SHA-256
+  digest and receipt metadata.
+
+  When `:route_duckdb` is enabled (or `:duckdb_rows` are provided), routes through
+  `AshGraphLaw.Capability.DuckDB.run/2` and fails closed with `SQLRDF-17` if `graphlaw.wasm`
+  is unavailable (no `:local` fail-open fallback).
+
+  Raw SQL strings (including nested inside maps or lists) and malformed or non-`sql-ast.ttl`
+  inputs are structurally refused with `{:error, %{standing: "REFUSED", code: "SQLRDF-17", ...}}`.
+  """
+  @spec admit(term(), keyword()) :: {:ok, sealed_query()} | {:error, refusal()}
+  def admit(input, opts \\ [])
+
+  def admit(input, _opts) when is_binary(input) do
+    if raw_sql?(input) do
+      refuse("raw SQL string is structurally refused by #{@code}")
+    else
+      refuse("raw string input is not a structured #{@required_schema} RDF AST query map")
+    end
+  end
+
+  def admit(input, opts) when is_map(input) do
+    cond do
+      has_raw_sql_field?(input) ->
+        refuse("raw SQL field is structurally refused by #{@code}")
+
+      not valid_schema?(input) ->
+        refuse("query map must declare schema #{@required_schema}")
+
+      not has_ast_payload?(input) ->
+        refuse("query map must include a non-empty RDF AST payload (ast, triples, or nodes)")
+
+      true ->
+        hex = sha256_hex(input)
+
+        case build_receipt(input, hex, opts) do
+          {:ok, engine, receipt} ->
+            {:ok,
+             %{
+               standing: "ADMITTED",
+               code: @code,
+               schema: @required_schema,
+               digest: "sha256:#{hex}",
+               sha256: hex,
+               route: engine,
+               receipt: receipt,
+               query: input
+             }}
+
+          {:error, _refusal} = error ->
+            error
+        end
+    end
+  end
+
+  def admit(_other, _opts) do
+    refuse("input must be a structured #{@required_schema} RDF AST query map")
+  end
+
+  @doc """
+  Returns `true` if `value` is a binary containing a raw SQL statement keyword
+  (`SELECT`, `INSERT`, `UPDATE`, `DELETE`, `DROP`, or `WITH`).
+  """
+  @spec raw_sql?(term()) :: boolean()
+  def raw_sql?(value) when is_binary(value), do: Regex.match?(@raw_sql_regex, value)
+  def raw_sql?(_other), do: false
+
+  @doc """
+  Computes a deterministic `"sha256:<hex>"` digest for a structured RDF AST query map.
+  """
+  @spec seal(map()) :: String.t()
+  def seal(query) when is_map(query) do
+    "sha256:#{sha256_hex(query)}"
+  end
+
+  @doc """
+  Verifies that a sealed query map's digest matches its query payload.
+  """
+  @spec verify_seal(sealed_query()) :: :ok | {:error, refusal()}
+  def verify_seal(%{query: query, digest: digest}) when is_map(query) and is_binary(digest) do
+    if seal(query) == digest do
+      :ok
+    else
+      refuse("sealed query digest mismatch")
+    end
+  end
+
+  def verify_seal(_other) do
+    refuse("invalid sealed query envelope")
+  end
+
+  defp refuse(reason) do
+    {:error,
+     %{
+       standing: "REFUSED",
+       code: @code,
+       reason: reason,
+       broken_term: :mu_on_O
+     }}
+  end
+
+  defp has_raw_sql_field?(map) when is_map(map) do
+    Enum.any?(map, fn {key, val} ->
+      (key in ["sql", :sql] and is_binary(val)) or has_raw_sql_field?(val)
+    end)
+  end
+
+  defp has_raw_sql_field?(list) when is_list(list) do
+    Enum.any?(list, &has_raw_sql_field?/1)
+  end
+
+  defp has_raw_sql_field?(val) when is_binary(val) do
+    raw_sql?(val)
+  end
+
+  defp has_raw_sql_field?(_other), do: false
+
+  defp valid_schema?(map) do
+    schema =
+      Map.get(map, :schema) ||
+        Map.get(map, "schema") ||
+        Map.get(map, :format) ||
+        Map.get(map, "format") ||
+        Map.get(map, :ast_format) ||
+        Map.get(map, "ast_format")
+
+    schema == @required_schema
+  end
+
+  defp has_ast_payload?(map) do
+    triples = Map.get(map, :triples) || Map.get(map, "triples")
+    ast = Map.get(map, :ast) || Map.get(map, "ast")
+    nodes = Map.get(map, :nodes) || Map.get(map, "nodes")
+
+    (is_list(triples) and triples != []) or
+      (is_map(ast) and map_size(ast) > 0) or
+      (is_list(nodes) and nodes != [])
+  end
+
+  defp sha256_hex(term) do
+    term
+    |> canonicalize()
+    |> Jason.encode!()
+    |> then(&:crypto.hash(:sha256, &1))
+    |> Base.encode16(case: :lower)
+  end
+
+  defp canonicalize(map) when is_map(map) do
+    map
+    |> Enum.map(fn {k, v} -> {to_string(k), canonicalize(v)} end)
+    |> Enum.sort_by(fn {k, _v} -> k end)
+    |> Jason.OrderedObject.new()
+  end
+
+  defp canonicalize(list) when is_list(list), do: Enum.map(list, &canonicalize/1)
+  defp canonicalize(other), do: other
+
+  defp build_receipt(input, hex, opts) do
+    rows = Keyword.get(opts, :duckdb_rows)
+    route_duckdb? = Keyword.get(opts, :route_duckdb, is_list(rows))
+
+    if route_duckdb? do
+      if Code.ensure_loaded?(DuckDB) and function_exported?(DuckDB, :run, 2) do
+        duckdb_args = %{
+          rows: rows || [%{"schema" => @required_schema, "query_digest" => hex}],
+          digest_algorithm: @local_digest_algorithm
+        }
+
+        case safe_duckdb_run(duckdb_args, Keyword.get(opts, :engine_opts, [])) do
+          {:ok, %DuckDB.Result{receipt: wasm_receipt}} when is_map(wasm_receipt) ->
+            algorithm = Map.get(wasm_receipt, "algorithm", @local_digest_algorithm)
+            digest = Map.get(wasm_receipt, "digest", "#{@local_digest_algorithm}:#{hex}")
+
+            {:ok, :graphlaw_wasm,
+             %{
+               algorithm: algorithm,
+               digest: digest,
+               standing: "ADMITTED",
+               code: @code,
+               capability: DuckDB,
+               engine: :graphlaw_wasm
+             }}
+
+          _unavailable ->
+            refuse("DuckDB WASM engine unavailable; fail-open :local fallback is refused by #{@code}")
+        end
+      else
+        refuse("DuckDB capability unavailable; fail-open :local fallback is refused by #{@code}")
+      end
+    else
+      local_receipt(input, hex)
+    end
+  end
+
+  defp safe_duckdb_run(args, engine_opts) do
+    DuckDB.run(args, engine_opts)
+  rescue
+    _ -> :unavailable
+  catch
+    :exit, _ -> :unavailable
+  end
+
+  defp local_receipt(_input, hex) do
+    {:ok, :local,
+     %{
+       algorithm: @local_digest_algorithm,
+       digest: "#{@local_digest_algorithm}:#{hex}",
+       standing: "ADMITTED",
+       code: @code,
+       capability: DuckDB,
+       engine: :local
+     }}
+  end
+end
