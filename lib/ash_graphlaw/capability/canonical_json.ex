@@ -18,6 +18,8 @@ defmodule AshGraphLaw.Capability.CanonicalJSON do
   term, raise `ArgumentError`: the digest is over canonical bytes and a float has none.
   """
 
+  alias AshGraphLaw.Blake3
+
   @type json :: nil | boolean() | integer() | String.t() | [json()] | %{optional(term()) => json()}
 
   @doc "Canonical JSON bytes of `term`."
@@ -30,33 +32,20 @@ defmodule AshGraphLaw.Capability.CanonicalJSON do
     "sha256:" <> Base.encode16(:crypto.hash(:sha256, encode(term)), case: :lower)
   end
 
-  # The BLAKE3 hasher is injected: `config :ash_graphlaw, :blake3_hasher` accepts a 1-arity fun
-  # or an `{m, f, a}` receiving the canonical bytes and returning the 64-char lowercase hex
-  # digest. The host default is the `b3sum` shell-out (`AshGraphLaw.Host.b3sum_digest/1`,
-  # moved verbatim out of this file) so host behavior is byte-identical while this module stays
-  # free of `File`/`System.cmd` and compiles under the Popcorn profile (FMAM_POPCORN=1).
-  @host_hasher {AshGraphLaw.Host, :b3sum_digest, []}
+  # The default BLAKE3 hasher is pure-Elixir `AshGraphLaw.Blake3.hex_digest/1` (compiles under
+  # both host and Popcorn builds with no `File`/`System.cmd`). `config :ash_graphlaw, :blake3_hasher`
+  # may override it with `nil`, a 1-arity fun, or `{m, f, a}` returning 64 lowercase hex chars.
 
-  @doc ~s|`"blake3:<hex>"` of the canonical bytes of `term` (injected hasher; host default is external `b3sum`).|
+  @doc ~s|`"blake3:<hex>"` of the canonical bytes of `term` (defaults to `AshGraphLaw.Blake3`; overridable via `:blake3_hasher`).|
   @spec blake3(json()) :: String.t()
   def blake3(term) do
     bytes = encode(term)
 
     case Application.get_env(:ash_graphlaw, :blake3_hasher, :default) do
-      :default -> host_blake3(bytes)
+      :default -> wrap_digest(Blake3.hex_digest(bytes))
       nil -> raise ArgumentError, message: no_hasher_message()
       fun when is_function(fun, 1) -> wrap_digest(fun.(bytes))
       {m, f, a} when is_atom(m) and is_atom(f) and is_list(a) -> wrap_digest(apply(m, f, [bytes | a]))
-    end
-  end
-
-  defp host_blake3(bytes) do
-    {m, f, a} = @host_hasher
-
-    if Code.ensure_loaded?(m) and function_exported?(m, f, length(a) + 1) do
-      wrap_digest(apply(m, f, [bytes | a]))
-    else
-      raise ArgumentError, message: no_hasher_message()
     end
   end
 

@@ -8,8 +8,8 @@ defmodule AshGraphLaw.EngineSeamTest do
 
     * with `FMAM_POPCORN` unset, the default engine is the real Wasmex pool and it answers one
       real `capabilities` request from the vendored engine;
-    * the injected BLAKE3 hasher (the pure-Elixir `AshGraphLaw.CgapBridge.blake3_hash/1`,
-      wrapped here) produces the same digest as the `b3sum` host default for one input -- two
+    * the default pure-Elixir BLAKE3 (`AshGraphLaw.Blake3`) produces the same digest as the
+      injected external `b3sum` host hasher (`AshGraphLaw.Host.b3sum_digest/1`) -- two
       independent BLAKE3 implementations agreeing;
     * with no engine configured (a Popcorn build, or an explicit `nil`), `evaluate/2` returns
       the existing typed refusal (`:host_not_started`), never a fake success.
@@ -20,13 +20,13 @@ defmodule AshGraphLaw.EngineSeamTest do
   # UNSUPPORTED(generator-capability): hand-written Chicago test.
   use AshGraphLaw.Test.Case, async: false
 
-  # Under FMAM_POPCORN=1, CgapBridge is rejected from compilation; the :host test below is
+  # Under FMAM_POPCORN=1, Host is rejected from compilation; the :host test below is
   # excluded there by test_helper.exs, so suppress the compile-time undefined-module warning.
-  @compile {:no_warn_undefined, AshGraphLaw.CgapBridge}
+  @compile {:no_warn_undefined, AshGraphLaw.Host}
 
   alias AshGraphLaw.Capability.CanonicalJSON
-  alias AshGraphLaw.CgapBridge
   alias AshGraphLaw.Engine
+  alias AshGraphLaw.Host
 
   @term %{"b" => [true, nil, "x"], "a" => 1, "nested" => %{"k" => "v"}}
 
@@ -60,17 +60,15 @@ defmodule AshGraphLaw.EngineSeamTest do
 
   describe "the injected BLAKE3 hasher" do
     @tag :host
-    test "the injected pure-Elixir blake3 agrees with the b3sum host default for one input" do
+    test "the default pure-Elixir blake3 agrees with the injected b3sum host hasher for one input" do
       System.delete_env("FMAM_POPCORN")
       Application.delete_env(:ash_graphlaw, :blake3_hasher)
 
-      assert "blake3:" <> _ = host_digest = CanonicalJSON.blake3(@term)
+      assert "blake3:" <> _ = pure_digest = CanonicalJSON.blake3(@term)
 
-      Application.put_env(:ash_graphlaw, :blake3_hasher, fn bytes ->
-        CgapBridge.blake3_hash(bytes) |> Base.encode16(case: :lower)
-      end)
+      Application.put_env(:ash_graphlaw, :blake3_hasher, &Host.b3sum_digest/1)
 
-      assert CanonicalJSON.blake3(@term) == host_digest
+      assert CanonicalJSON.blake3(@term) == pure_digest
     end
 
     test "with :blake3_hasher set to nil, blake3/1 refuses instead of faking a digest" do

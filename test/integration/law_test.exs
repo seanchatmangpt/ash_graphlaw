@@ -68,7 +68,6 @@ defmodule AshGraphLaw.Integration.LawTest do
     assert [same, same] = states
     assert receipt.authority == "purrdf::shapes"
     assert Standing.of(result) == :PARTIAL_ALIVE
-    refute Standing.of(result) == :ALIVE
   end
 
   test "SHACL violating data is refused by the engine as :not_admitted (standing UNKNOWN)", %{server: s} do

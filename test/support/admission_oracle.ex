@@ -672,8 +672,6 @@ defmodule AshGraphLaw.Test.AdmissionOracle do
   end
 
   defp blake3_hex(bytes) do
-    bytes
-    |> AshGraphLaw.CgapBridge.blake3_hash()
-    |> Base.encode16(case: :lower)
+    AshGraphLaw.Blake3.hex_digest(bytes)
   end
 end
