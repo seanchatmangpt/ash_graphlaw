@@ -18,7 +18,7 @@ defmodule AshGraphLaw.Generated.CapabilitySurfaceTest do
   alias AshGraphLaw.Result.Term
 
   @registry_op_count 14
-  @registry_digest "blake3:6e1103673508ade20f2276e93c7c948dd4f7c31689a25a325fac4a308856035d"
+  @registry_digest "blake3:5a0ca3cd5f8dba59392eac9f2feed93622e99bd74bc7f97216fcfdc22fda5acc"
   @surface_digest "blake3:da96e1375a76610b5d91aedb9b01d5ac0807b0f850ce4440628c37a3b96b9ee9"
 
   # name, capability module, generated result module (nil when overridden), tag field (nil when

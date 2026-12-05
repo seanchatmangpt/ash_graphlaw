@@ -59,6 +59,10 @@ defmodule AshGraphLaw.Parity do
   @api AshGraphLaw.Capability.API
   @json AshGraphLaw.Capability.CanonicalJSON
   @helper_modules ~w(Registry API CanonicalJSON Coerce Decode Limits)
+  # Off-table ABI ops (such as DuckDB) dispatch inside graphlaw-wasm without joining the hashed
+  # 14-op registry table (see priv/graphlaw/capability-registry.json and V2611-569). P5 still
+  # verifies they export the AshGraphLaw.Capability callbacks without requiring Registry.names/0.
+  @off_table_ops ~w(DuckDB)
   @host_opts [:wasm_path, :bytes, :expected_sha256, :fuel, :timeout_ms]
 
   @checks [
@@ -343,6 +347,23 @@ defmodule AshGraphLaw.Parity do
   defp orphan_problem(reg, module) do
     Code.ensure_loaded(module)
 
+    case Module.split(module) do
+      ["AshGraphLaw", "Capability", short_name] when short_name in @off_table_ops ->
+        off_table_problem(module)
+
+      _ ->
+        registry_op_problem(reg, module)
+    end
+  end
+
+  defp off_table_problem(module) do
+    case module_problems(module) do
+      [] -> nil
+      problems -> Enum.join(problems, "; ")
+    end
+  end
+
+  defp registry_op_problem(reg, module) do
     if function_exported?(module, :op, 0) do
       name = module.op()
 
