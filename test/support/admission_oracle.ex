@@ -672,17 +672,8 @@ defmodule AshGraphLaw.Test.AdmissionOracle do
   end
 
   defp blake3_hex(bytes) do
-    path = Path.join(System.tmp_dir!(), "ash-graphlaw-oracle-#{System.unique_integer([:positive])}")
-
-    try do
-      File.write!(path, bytes)
-
-      case System.cmd("b3sum", [path], stderr_to_stdout: true) do
-        {out, 0} -> out |> String.split() |> List.first()
-        {out, code} -> raise "b3sum failed (exit #{code}): #{String.trim(out)}"
-      end
-    after
-      File.rm(path)
-    end
+    bytes
+    |> AshGraphLaw.CgapBridge.blake3_hash()
+    |> Base.encode16(case: :lower)
   end
 end

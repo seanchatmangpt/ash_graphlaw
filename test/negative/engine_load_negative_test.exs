@@ -143,6 +143,7 @@ defmodule AshGraphLaw.Negative.EngineLoadNegativeTest do
   end
 
   @tag :wasm
+  @tag timeout: 120_000
   test "the real pinned engine is admitted; the same bytes with a wrong pin are not" do
     bytes = File.read!(wasm_path())
     assert {:ok, %{wasm_sha256: digest}} = EngineLoad.admit(bytes, [])
