@@ -6,17 +6,28 @@ SPDX-License-Identifier: MIT
 
 # ash_graphlaw
 
-[![Hex.pm](https://img.shields.io/hexpm/v/ash_graphlaw.svg)](https://hex.pm/packages/ash_graphlaw)
-[![CI](https://github.com/seanchatmangpt/ash_graphlaw/actions/workflows/ci.yml/badge.svg)](https://github.com/seanchatmangpt/ash_graphlaw/actions/workflows/ci.yml)
-[![Docs](https://img.shields.io/badge/docs-hexdocs-blue.svg)](https://hexdocs.pm/ash_graphlaw)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSES/MIT.md)
-[![REUSE compliant](https://api.reuse.software/badge/github.com/seanchatmangpt/ash_graphlaw)](https://api.reuse.software/info/github.com/seanchatmangpt/ash_graphlaw)
+[![Hex.pm][hex-img]][hex] [![CI][ci-img]][ci] [![Docs][docs-img]][docs]
+[![License: MIT][lic-img]][lic] [![REUSE compliant][reuse-img]][reuse]
 
-`ash_graphlaw` is the Ash/BEAM membrane for [GraphLaw](https://github.com/seanchatmangpt/graphlaw).
-It hosts the pinned `graphlaw.wasm` WASI module through Wasmex, preserves GraphLaw's JSON ABI, and
-exposes admissions to Ash resources as a Spark extension with a Change, a Validation and a
-Preparation. Semantic standards (RDF, SHACL, N3, RDFS, OWL-RL, hooks, plan admission, receipts) stay
-inside GraphLaw; they are not reimplemented in Elixir.
+[hex]: https://hex.pm/packages/ash_graphlaw
+[hex-img]: https://img.shields.io/hexpm/v/ash_graphlaw.svg
+[ci]: https://github.com/seanchatmangpt/ash_graphlaw/actions/workflows/ci.yml
+[ci-img]: https://github.com/seanchatmangpt/ash_graphlaw/actions/workflows/ci.yml/badge.svg
+[docs]: https://hexdocs.pm/ash_graphlaw
+[docs-img]: https://img.shields.io/badge/docs-hexdocs-blue.svg
+[lic]: LICENSES/MIT.md
+[lic-img]: https://img.shields.io/badge/license-MIT-green.svg
+[reuse]: https://api.reuse.software/info/github.com/seanchatmangpt/ash_graphlaw
+[reuse-img]: https://api.reuse.software/badge/github.com/seanchatmangpt/ash_graphlaw
+
+`ash_graphlaw` (Hex package `26.12.1`, top-level module `AshGraphLaw`) is the Ash/BEAM membrane for
+[GraphLaw](https://github.com/seanchatmangpt/graphlaw). Its `mix.exs` description is
+"GraphLaw WASM admission engine for Ash Framework: derives and validates, never authorizes".
+It is an Ash extension (`AshGraphLaw.Resource`) that hosts the pinned `graphlaw.wasm` WASI module
+(GraphLaw release `v26.11.25`, ABI 1) through Wasmex, preserves GraphLaw's JSON ABI, and exposes
+admissions to Ash resources as a Change, a Validation and a Preparation. Semantic standards (RDF,
+SPARQL, SHACL, N3, RDFS, OWL-RL, hooks, plan admission, receipts) stay inside GraphLaw; they are
+not reimplemented in Elixir.
 
 ```text
 Ash / Reactor / SA2A
@@ -52,12 +63,12 @@ request --> [ Change / Validation / Preparation ] --> Pool --> graphlaw.wasm
 
 ## Typed capabilities
 
-Every public GraphLaw operation has a typed, generated Elixir entry point, so no supported
-operation needs `AshGraphLaw.call/2`. The surface is generated from the GraphLaw capability
-registry (schema `graphlaw.capability-registry/1`, vendored in `priv/graphlaw/`) through the
+Every public GraphLaw operation has a typed Elixir entry point, so no supported operation needs
+`AshGraphLaw.call/2`. The surface is generated from the GraphLaw capability registry (schema
+`graphlaw.capability-registry/1`, vendored in `priv/graphlaw/`) through the
 `graphlaw-ash-capability-pack`; `AshGraphLaw.Capability.Registry.names/0` lists the ops in ABI
-order (14 at ABI 1), and every op has a request builder, a decoder and a
-lossless `AshGraphLaw.Result.*` struct.
+order (14 at ABI 1), and every op has a request builder, a decoder and a lossless
+`AshGraphLaw.Result.*` struct.
 
 ```elixir
 {:ok, %AshGraphLaw.Result.Shacl{conforms: true}} =
@@ -70,20 +81,21 @@ AshGraphLaw.Capability.API.sparql!(data: turtle_text, query: "SELECT * WHERE { ?
 - Root delegates: `parse/2 convert/2 canonical/2 sparql/2 shacl/2 shex/2 n3/2 entail/2 datalog/2
   policy/2` and their bang forms; `call/2`, `capabilities/1`, `sniff/3`, `law/3` and `hooks/3` keep
   their behaviour.
+- Off-table op: `AshGraphLaw.Capability.DuckDB` is hand-written (`lib/ash_graphlaw/capability/duckdb.ex`)
+  and reaches the `duckdb` op through `AshGraphLaw.call/2`; the registry keeps it off the hashed
+  14-op table for digest stability.
 - Raw stays lossless (`result.raw`), unknown response fields and enum values decode without
   failing, and refusals carry the whole engine error in `refusal.raw`.
 - Parity court: `mix ash_graphlaw.parity` fails on any drift between the live engine, the vendored
-  registry and the Elixir surface. Engine pin `v26.11.25`: parity against a pin older than the
-  registry is reported, never masked.
+  registry and the Elixir surface. Parity against a pin older than the registry is reported, never masked.
 - Registry pin: `scripts/vendor_registry.sh` and `scripts/import_registry.sh` carry the registry
   from the GraphLaw repository into `priv/graphlaw/` and `ontology.ttl` (`--check` in CI).
 - Semantics stay in GraphLaw: `ash_graphlaw` exposes, it never reimplements RDF, SPARQL, SHACL,
-  ShEx, N3, Datalog, entailment or planning. A successful typed call is an observation, not
-  standing.
+  ShEx, N3, Datalog, entailment or planning. A successful typed call is an observation, not standing.
 
 Per-op pages: [capabilities reference](documentation/reference/capabilities.md).
-
-A2A v1.0 capability cards, one per registry capability: [capability cards](https://github.com/seanchatmangpt/ash_graphlaw/blob/main/docs/a2a-capability-cards.md).
+A2A v1.0 capability cards, one per registry capability:
+[docs/a2a-capability-cards.md](docs/a2a-capability-cards.md).
 
 ## Installation
 
@@ -95,10 +107,14 @@ def deps do
 end
 ```
 
-The package version is `26.12.1` (calendar versioning). The `graphlaw.wasm` binary
-is not shipped in the Hex package; fetch the pinned release asset with the vendor task (see
-[Vendoring the engine](#vendoring-the-engine)). With Igniter available, `mix igniter.install
-ash_graphlaw` runs `mix ash_graphlaw.install`.
+The package version is `26.12.1` (calendar versioning, `mix.exs` `@version`). The `graphlaw.wasm`
+binary is not shipped in the Hex package; fetch the pinned release asset with the vendor task (see
+[Vendoring the engine](#vendoring-the-engine)). With Igniter available,
+`mix igniter.install ash_graphlaw` runs `mix ash_graphlaw.install` (the task is defined only when
+Igniter loads; `igniter` is an optional dependency).
+
+Toolchain used by CI (`.tool-versions`, strict): Elixir `1.20.3-otp-28`, Erlang `28.3`. The package
+itself requires Elixir `~> 1.17` and Ash `~> 3.33 and >= 3.33.11`.
 
 ## Configuration
 
@@ -110,8 +126,12 @@ config :ash_graphlaw,
 
 With `start_pool: true` the application supervises `AshGraphLaw.Pool`. The wasm path resolves in
 this order: the `:wasm_path` option, the `GRAPHLAW_WASM_PATH` environment variable, the
-`:wasm_path` application environment, then `priv/graphlaw/graphlaw.wasm`. The digest pin applies
-to the vendored path and to environment or config supplied paths.
+`:wasm_path` application environment, then `priv/graphlaw/graphlaw.wasm` (`AshGraphLaw.WasmConfig`).
+The digest pin applies to the vendored path and to environment or config supplied paths.
+
+Setting `FMAM_POPCORN=1` before compiling selects a pure-Elixir subset with no Wasmex host; every
+call then goes through the `AshGraphLaw.Engine` seam and an unconfigured engine returns the typed
+`:host_not_started` refusal (`mix.exs`).
 
 ## DSL
 
@@ -185,52 +205,47 @@ end
 ```
 
 Direct calls return `{:ok, %AshGraphLaw.Admitted{}}` or `{:error, %AshGraphLaw.Refusal{}}` and
-`AshGraphLaw.Standing.of/1` derives the standing from the result. The closed refusal vocabulary is
-in [typed refusals](documentation/reference/typed_refusals.md).
+`AshGraphLaw.Standing.of/1` derives the standing from the result (`:PARTIAL_ALIVE` for an
+admission, `:BLOCKED` or `:UNSUPPORTED` for matching refusal classes, `:UNKNOWN` otherwise).
+The closed refusal vocabulary is in [typed refusals](documentation/reference/typed_refusals.md).
 
 ## Introspect
 
-`AshGraphLaw.Info` reads the declared `graphlaw` section of any resource without running the
-engine:
+`AshGraphLaw.Admissions` reads the declared `graphlaw` section of any resource without running
+the engine, and returns a typed `:unknown_admission` refusal for a module that lacks the extension:
 
 ```elixir
-AshGraphLaw.Info.admissions(MyApp.Ticket)
-AshGraphLaw.Info.admission(MyApp.Ticket, :ticket_close)
+AshGraphLaw.Admissions.all(MyApp.Ticket)              # every declared admission ([] when none)
+{:ok, admission} = AshGraphLaw.Admissions.fetch(MyApp.Ticket, :ticket_close)
+AshGraphLaw.Admissions.runtime(MyApp.Ticket)          # trusted_keys, max_skew_secs, timeout_ms
+AshGraphLaw.Resource.Info.compiled?(MyApp.Ticket)     # transformer-normalized state present?
 ```
 
 See the [DSL cheat sheet](documentation/dsls/DSL-AshGraphLaw.Resource.md) for every option.
 
 ## Vendoring the engine
 
-The engine binary is pinned by release tag `v26.11.25` (asset `graphlaw.wasm`, ABI
-1) and by SHA-256. Fetch and check it:
-
-```bash
-mix ash_graphlaw.vendor   # downloads graphlaw.wasm into priv/graphlaw/, checks the SHA-256
-mix ash_graphlaw.verify   # re-checks the digest and the WASI import allowlist
-```
+The engine binary is pinned by release tag `v26.11.25` (asset `graphlaw.wasm`, ABI 1) and by
+SHA-256 in `priv/graphlaw/MANIFEST.json`; the binary itself is git-ignored and never ships in Hex.
+The `ash_graphlaw.vendor` Mix task downloads the release asset into `priv/graphlaw/`, re-hashes it
+and keeps it only when the digest matches; `--check` verifies an existing file and writes nothing;
+`--from PATH` admits a local copy. The `ash_graphlaw.verify` task re-checks the digest and the
+WASI import allowlist and sends one `capabilities` call. A mismatch is refused; the binary is
+never used unverified.
 
 Source: `https://github.com/seanchatmangpt/graphlaw/releases/download/v26.11.25/graphlaw.wasm`
 
-Expected SHA-256: `9aebf9f3c99207af9cb3294aa211d68a26d95fd9f0c569a257bec80f147037b3`. A mismatch is refused; the binary is never used
-unverified. See [vendor the wasm](documentation/how_to/vendor_the_wasm.md).
+Expected SHA-256: `9aebf9f3c99207af9cb3294aa211d68a26d95fd9f0c569a257bec80f147037b3`.
+See [vendor the wasm](documentation/how_to/vendor_the_wasm.md) and `priv/graphlaw/README.md`.
 
 ## Verification ladder
 
-Cheapest, highest-information check first:
-
-```bash
-mix format --check-formatted
-mix compile --warnings-as-errors
-mix credo --strict
-mix test                                   # wasm-free tests
-mix test --include wasm --include slow     # with the vendored engine
-mix ash_graphlaw.verify
-mix ash_graphlaw.parity                    # capability parity court
-mix ash_graphlaw.mutate --require-killed   # mutation catalog
-mix docs
-mix hex.build
-```
+The `ci` alias in `mix.exs` chains format, compile with warnings as errors, credo, sobelow,
+dialyzer, `test.all` (`--include wasm --include slow`) and `hex.build`; `ash_graphlaw.verify`,
+`ash_graphlaw.parity`, the `--require-killed` mutation run and the docs build are separate jobs in
+`.github/workflows/ci.yml`. That workflow also runs the supply-chain, spark-drift and livebook
+jobs; the projection court is `.github/workflows/manufacture.yml`. The exact commands and pins are
+listed in [REPRODUCE.md](REPRODUCE.md) and [mix tasks](documentation/reference/mix_tasks.md).
 
 A green ladder is an observation on one exact commit. It is not standing: `:ALIVE` requires an
 exact-SHA receipt. See [claims and evidence](documentation/reference/claims_and_evidence.md).
@@ -244,7 +259,7 @@ hub). Hosted docs: https://hexdocs.pm/ash_graphlaw.
 |---|---|
 | Tutorial | [getting started](documentation/tutorials/getting_started.md), [first admitted action](documentation/tutorials/first_admitted_action.md) |
 | How-to | [vendor the wasm](documentation/how_to/vendor_the_wasm.md), [declare an admission](documentation/how_to/declare_an_admission.md), [write a law module](documentation/how_to/write_a_law_module.md), [run the pool](documentation/how_to/run_the_pool.md), [handle refusals](documentation/how_to/handle_refusals.md) |
-| Reference | [DSL](documentation/reference/dsl_reference.md), [ABI](documentation/reference/abi_reference.md), [claims and evidence](documentation/reference/claims_and_evidence.md), [support matrix](documentation/reference/support_matrix.md), [typed refusals](documentation/reference/typed_refusals.md), [typed capabilities](documentation/reference/capabilities.md), [DSL cheat sheet](documentation/dsls/DSL-AshGraphLaw.Resource.md) |
+| Reference | [DSL](documentation/reference/dsl_reference.md), [ABI](documentation/reference/abi_reference.md), [claims and evidence](documentation/reference/claims_and_evidence.md), [support matrix](documentation/reference/support_matrix.md), [typed refusals](documentation/reference/typed_refusals.md), [typed capabilities](documentation/reference/capabilities.md), [mix tasks](documentation/reference/mix_tasks.md), [DSL cheat sheet](documentation/dsls/DSL-AshGraphLaw.Resource.md) |
 | Explanation | [architecture](documentation/topics/architecture.md), [authority boundary](documentation/topics/authority_boundary.md), [generation and residue](documentation/topics/generation_and_residue.md), [wasm host design](documentation/topics/wasm_host_design.md) |
 
 Agent-facing guidance is in [usage-rules.md](usage-rules.md) and [AGENTS.md](AGENTS.md).
@@ -283,8 +298,24 @@ and the WASI import surface is allowlisted; the host never widens either.
 ## Regeneration
 
 This file is a projection. Edit `ontology.ttl`, `queries/project.rq` or
-`templates/README.md.tmpl`, then run `scripts/ggen_sync.sh` (`scripts/vendor_marketplace.sh` first when `vendor/` is absent). Do not edit `README.md` by hand.
+`templates/README.md.tmpl`, then run `scripts/ggen_sync.sh` (`scripts/vendor_marketplace.sh` first
+when `vendor/` is absent). Do not edit `README.md` by hand: `README.md` is in the projection list,
+and the manufacture workflow's projection court fails when a committed projection differs from a
+fresh regeneration.
 
 ## License
 
 MIT. See [LICENSES/MIT.md](LICENSES/MIT.md).
+
+## Repository status
+
+| Item | Value |
+|---|---|
+| As-of commit | `494ae16` (`494ae16029e4a7ef009fa099e0c5dfb5dd558e06`, `git rev-parse HEAD`) |
+| Branch | `main` |
+| Primary language | Elixir: `git ls-files '*.ex' \| xargs wc -l` gives 22059 lines; `.exs` 17529 |
+| Active source lines | 39588 in `.ex` + `.exs` (22059 + 17529); `.ttl` 7300, `.yml` 1508, `.sh` 729, `.py` 576 |
+| Markdown docs | 120 `.md` files, 10846 lines (`git ls-files '*.md' \| xargs wc -l`) |
+| Last commit | 2026-12-05 (`git log -1 --format=%cI`): "ERRC(graphlaw): Extract pure-Elixir AshGraphLaw.Blake3 and fix law_test tautology" |
+| Status | active |
+| Evidence | Last commit is 3 days before 2026-12-08; 13 commits since 2026-11-08 (`git log --since=2026-11-08 --oneline \| wc -l`), 82 total |
