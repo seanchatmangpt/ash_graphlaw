@@ -23,6 +23,11 @@ c90080a844bcf822dd203e18d62d837763f58f46ade888ff3a172408e783d269  CHANGELOG.md
 
 ## R-1 — Pin bump verified on disk across all VersionBindings
 
+> Pinned-window artifact (re-stamp 2026-12-18, S12-S2): this block records the
+> v26.11.10 pin-bump window as-of that window. The live package version has
+> since moved to 26.12.1 (mix.exs @version, verified 2026-12-18). Do not read
+> the quoted values as present-tense.
+
 ```
 $ grep -n '26.11.10' CITATION.cff ontology.ttl priv/graphlaw/MANIFEST.json mix.exs README.md CHANGELOG.md engineering-standards.json
 CITATION.cff:6:version: "26.11.10"
