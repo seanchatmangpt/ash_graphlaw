@@ -11,7 +11,7 @@ defmodule AshGraphLaw.Model.Attestation do
 
   One key per registry field, plus `:extra` (every wire key this version does not model):
 
-  - `:payload_blake3` (`string`), required: Lowercase hex BLAKE3 of the canonical payload.
+  - `:payload_sha512` (`string`), required: Lowercase hex SHA-512 of the canonical payload.
   - `:key_id` (`string`), required: Identifier of the signing key.
   - `:signature` (`string`), required: Lowercase hex Ed25519 signature over the payload.
 
@@ -20,22 +20,22 @@ defmodule AshGraphLaw.Model.Attestation do
   """
 
   defstruct [
-    :payload_blake3,
+    :payload_sha512,
     :key_id,
     :signature,
     extra: %{}
   ]
 
   @type t :: %__MODULE__{
-          payload_blake3: String.t(),
+          payload_sha512: String.t(),
           key_id: String.t(),
           signature: String.t(),
           extra: %{optional(String.t()) => term()}
         }
 
-  @keys ["payload_blake3", "key_id", "signature"]
+  @keys ["payload_sha512", "key_id", "signature"]
 
-  @required ["payload_blake3", "key_id", "signature"]
+  @required ["payload_sha512", "key_id", "signature"]
 
   @doc "The wire keys this model declares, in registry order."
   @spec keys() :: [String.t()]
@@ -54,7 +54,7 @@ defmodule AshGraphLaw.Model.Attestation do
     wire = Map.new(map, fn {k, v} -> {key(k), v} end)
 
     %__MODULE__{
-      payload_blake3: Map.get(wire, "payload_blake3"),
+      payload_sha512: Map.get(wire, "payload_sha512"),
       key_id: Map.get(wire, "key_id"),
       signature: Map.get(wire, "signature"),
       extra: Map.drop(wire, @keys)
@@ -71,12 +71,12 @@ defmodule AshGraphLaw.Model.Attestation do
   def to_map(%__MODULE__{} = model) do
     declared =
       [
-        "payload_blake3",
+        "payload_sha512",
         "key_id",
         "signature"
       ]
       |> Enum.zip([
-        model.payload_blake3,
+        model.payload_sha512,
         model.key_id,
         model.signature
       ])

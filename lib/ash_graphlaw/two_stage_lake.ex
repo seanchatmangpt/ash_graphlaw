@@ -19,16 +19,16 @@ defmodule AshGraphLaw.TwoStageLake do
        admission policy (`:policy` callback or allow/deny sets) into canonical
        N-Quad statements, refusing vacuous projections where nothing is admitted.
     3. **Dual-Digest Receipt Sealing**: seals the hydrated working set with
-       both SHA-256 (`:crypto.hash(:sha256, ...)`) and BLAKE3-256
-       (OTP `:crypto.hash(:sha512, ...)` ABI v2) over canonical sorted-key JSON
-       (`AshGraphLaw.Evidence.canonical_json/1`), bound to an
-       `AshGraphLaw.Model.Receipt`.
+       both SHA-256 (`:crypto.hash(:sha256, ...)`) and SHA-512 ABI v2
+       (`:crypto.hash(:sha512, ...)`, full 128-hex lowercase `sha512:`) over
+       canonical sorted-key JSON (`AshGraphLaw.Evidence.canonical_json/1`),
+       bound to an `AshGraphLaw.Model.Receipt`.
     4. **Sealed Write-Forward Flush (`emit_flush_batch/2`)**: verifies the
        hydrated working set's dual seals fail-closed and emits an immutable,
        content-addressed `FlushBatch` for Stage 2 bulk ingestion.
   """
 
-  # Active Blake3 usage migrated to SHA-512 ABI v2 (full 128-hex lowercase `sha512:`).
+  # Active digests use SHA-512 ABI v2 (full 128-hex lowercase `sha512:`).
   alias AshGraphLaw.Capability.Limits
   alias AshGraphLaw.Evidence
   alias AshGraphLaw.Model.Receipt
@@ -51,9 +51,9 @@ defmodule AshGraphLaw.TwoStageLake do
       :rejected_ids,
       :nquads,
       :slice_sha256,
-      :slice_blake3,
+      :slice_sha512,
       :sha256_digest,
-      :blake3_digest,
+      :sha512_digest,
       :receipt,
       :standing
     ]
@@ -66,9 +66,9 @@ defmodule AshGraphLaw.TwoStageLake do
       :rejected_ids,
       :nquads,
       :slice_sha256,
-      :slice_blake3,
+      :slice_sha512,
       :sha256_digest,
-      :blake3_digest,
+      :sha512_digest,
       :receipt,
       :standing
     ]
@@ -82,9 +82,9 @@ defmodule AshGraphLaw.TwoStageLake do
             rejected_ids: [non_neg_integer()],
             nquads: String.t(),
             slice_sha256: String.t(),
-            slice_blake3: String.t(),
+            slice_sha512: String.t(),
             sha256_digest: String.t(),
-            blake3_digest: String.t(),
+            sha512_digest: String.t(),
             receipt: Receipt.t(),
             standing: :admitted
           }
@@ -101,11 +101,11 @@ defmodule AshGraphLaw.TwoStageLake do
       :admitted_count,
       :nquads,
       :source_slice_sha256,
-      :source_slice_blake3,
+      :source_slice_sha512,
       :working_set_sha256,
-      :working_set_blake3,
+      :working_set_sha512,
       :sha256_digest,
-      :blake3_digest,
+      :sha512_digest,
       :receipt,
       :standing
     ]
@@ -117,11 +117,11 @@ defmodule AshGraphLaw.TwoStageLake do
       :admitted_count,
       :nquads,
       :source_slice_sha256,
-      :source_slice_blake3,
+      :source_slice_sha512,
       :working_set_sha256,
-      :working_set_blake3,
+      :working_set_sha512,
       :sha256_digest,
-      :blake3_digest,
+      :sha512_digest,
       :receipt,
       :standing
     ]
@@ -134,11 +134,11 @@ defmodule AshGraphLaw.TwoStageLake do
             admitted_count: pos_integer(),
             nquads: String.t(),
             source_slice_sha256: String.t(),
-            source_slice_blake3: String.t(),
+            source_slice_sha512: String.t(),
             working_set_sha256: String.t(),
-            working_set_blake3: String.t(),
+            working_set_sha512: String.t(),
             sha256_digest: String.t(),
-            blake3_digest: String.t(),
+            sha512_digest: String.t(),
             receipt: Receipt.t(),
             standing: :sealed_for_flush
           }
@@ -262,7 +262,7 @@ defmodule AshGraphLaw.TwoStageLake do
          {:ok, policy_fn} <- resolve_policy(opts, source_graph),
          {:ok, admitted_ids, rejected_ids, nquads} <- apply_o_star_policy(raw_ids, policy_fn) do
       slice_sha256 = sha256_hex(packed_slice)
-      slice_blake3 = blake3_hex(packed_slice)
+      slice_sha512 = sha512_hex(packed_slice)
 
       plan_payload =
         Evidence.canonical_json(%{
@@ -270,22 +270,22 @@ defmodule AshGraphLaw.TwoStageLake do
           "epoch" => epoch,
           "source_graph" => source_graph,
           "policy_name" => policy_name,
-          "slice_blake3" => slice_blake3
+          "slice_sha512" => slice_sha512
         })
 
-      plan_blake3 = blake3_hex(plan_payload)
-      subject_blake3 = blake3_hex(nquads)
+      plan_sha512 = sha512_hex(plan_payload)
+      subject_sha512 = sha512_hex(nquads)
 
       receipt = %Receipt{
-        parent: "stage2:#{source_graph}@#{epoch}:#{slice_blake3}",
-        child: "stage1:#{policy_name}@#{epoch}:#{subject_blake3}",
+        parent: "stage2:#{source_graph}@#{epoch}:#{slice_sha512}",
+        child: "stage1:#{policy_name}@#{epoch}:#{subject_sha512}",
         step: "two_stage_lake:hydrate",
         authority: authority,
         revision: revision,
         added: length(admitted_ids),
         lease_id: lease_id,
-        plan_blake3: plan_blake3,
-        subject_blake3: subject_blake3,
+        plan_blake3: plan_sha512,
+        subject_blake3: subject_sha512,
         extra: %{
           "slice_sha256" => slice_sha256,
           "rejected_count" => length(rejected_ids)
@@ -302,7 +302,7 @@ defmodule AshGraphLaw.TwoStageLake do
           rejected_ids: rejected_ids,
           nquads: nquads,
           slice_sha256: slice_sha256,
-          slice_blake3: slice_blake3,
+          slice_sha512: slice_sha512,
           receipt: receipt
         })
 
@@ -315,9 +315,9 @@ defmodule AshGraphLaw.TwoStageLake do
         rejected_ids: rejected_ids,
         nquads: nquads,
         slice_sha256: slice_sha256,
-        slice_blake3: slice_blake3,
+        slice_sha512: slice_sha512,
         sha256_digest: sha256_hex(seal_payload),
-        blake3_digest: blake3_hex(seal_payload),
+        sha512_digest: sha512_hex(seal_payload),
         receipt: receipt,
         standing: :admitted
       }
@@ -327,20 +327,20 @@ defmodule AshGraphLaw.TwoStageLake do
   end
 
   @doc """
-  Verifies both the SHA-256 and BLAKE3-256 seals of a `HydratedWorkingSet`.
+  Verifies both the SHA-256 and SHA-512 ABI v2 seals of a `HydratedWorkingSet`.
   """
   @spec verify_working_set(HydratedWorkingSet.t()) :: :ok | {:error, term()}
   def verify_working_set(%HydratedWorkingSet{} = ws) do
     seal_payload = working_set_seal_payload(ws)
     expected_sha256 = sha256_hex(seal_payload)
-    expected_blake3 = blake3_hex(seal_payload)
+    expected_sha512 = sha512_hex(seal_payload)
 
     cond do
       ws.sha256_digest != expected_sha256 ->
         {:error, {:sha256_mismatch, expected: expected_sha256, got: ws.sha256_digest}}
 
-      ws.blake3_digest != expected_blake3 ->
-        {:error, {:blake3_mismatch, expected: expected_blake3, got: ws.blake3_digest}}
+      ws.sha512_digest != expected_sha512 ->
+        {:error, {:sha512_mismatch, expected: expected_sha512, got: ws.sha512_digest}}
 
       true ->
         :ok
@@ -351,7 +351,7 @@ defmodule AshGraphLaw.TwoStageLake do
   Emits a sealed write-forward `FlushBatch` for Stage 2 QLever bulk ingestion
   from a verified `HydratedWorkingSet`.
 
-  Fails closed if the working set's SHA-256 or BLAKE3 seal does not verify.
+  Fails closed if the working set's SHA-256 or SHA-512 seal does not verify.
 
   Options:
     * `:target_graph` - Stage 2 destination named graph IRI
@@ -377,25 +377,25 @@ defmodule AshGraphLaw.TwoStageLake do
           "op" => "stage1_flush",
           "epoch" => ws.epoch,
           "target_graph" => target_graph,
-          "working_set_blake3" => ws.blake3_digest
+          "working_set_sha512" => ws.sha512_digest
         })
 
-      plan_blake3 = blake3_hex(plan_payload)
-      subject_blake3 = blake3_hex(ws.nquads)
+      plan_sha512 = sha512_hex(plan_payload)
+      subject_sha512 = sha512_hex(ws.nquads)
 
       receipt = %Receipt{
         parent: ws.receipt.child,
-        child: "stage2:#{target_graph}@#{ws.epoch}:#{subject_blake3}",
+        child: "stage2:#{target_graph}@#{ws.epoch}:#{subject_sha512}",
         step: "two_stage_lake:flush",
         authority: authority,
         revision: revision,
         added: length(ws.admitted_ids),
         lease_id: lease_id,
-        plan_blake3: plan_blake3,
-        subject_blake3: subject_blake3,
+        plan_blake3: plan_sha512,
+        subject_blake3: subject_sha512,
         extra: %{
           "working_set_sha256" => ws.sha256_digest,
-          "working_set_blake3" => ws.blake3_digest
+          "working_set_sha512" => ws.sha512_digest
         }
       }
 
@@ -407,28 +407,28 @@ defmodule AshGraphLaw.TwoStageLake do
           admitted_count: length(ws.admitted_ids),
           nquads: ws.nquads,
           source_slice_sha256: ws.slice_sha256,
-          source_slice_blake3: ws.slice_blake3,
+          source_slice_sha512: ws.slice_sha512,
           working_set_sha256: ws.sha256_digest,
-          working_set_blake3: ws.blake3_digest,
+          working_set_sha512: ws.sha512_digest,
           receipt: receipt
         })
 
       sha256_digest = sha256_hex(seal_payload)
-      blake3_digest = blake3_hex(seal_payload)
+      sha512_digest = sha512_hex(seal_payload)
 
       batch = %FlushBatch{
-        batch_id: "flush-#{ws.epoch}-#{binary_part(blake3_digest, 0, 16)}",
+        batch_id: "flush-#{ws.epoch}-#{binary_part(sha512_digest, 0, 16)}",
         epoch: ws.epoch,
         source_graph: ws.source_graph,
         target_graph: target_graph,
         admitted_count: length(ws.admitted_ids),
         nquads: ws.nquads,
         source_slice_sha256: ws.slice_sha256,
-        source_slice_blake3: ws.slice_blake3,
+        source_slice_sha512: ws.slice_sha512,
         working_set_sha256: ws.sha256_digest,
-        working_set_blake3: ws.blake3_digest,
+        working_set_sha512: ws.sha512_digest,
         sha256_digest: sha256_digest,
-        blake3_digest: blake3_digest,
+        sha512_digest: sha512_digest,
         receipt: receipt,
         standing: :sealed_for_flush
       }
@@ -438,20 +438,20 @@ defmodule AshGraphLaw.TwoStageLake do
   end
 
   @doc """
-  Verifies both the SHA-256 and BLAKE3-256 seals of a `FlushBatch`.
+  Verifies both the SHA-256 and SHA-512 ABI v2 seals of a `FlushBatch`.
   """
   @spec verify_flush_batch(FlushBatch.t()) :: :ok | {:error, term()}
   def verify_flush_batch(%FlushBatch{} = batch) do
     seal_payload = flush_batch_seal_payload(batch)
     expected_sha256 = sha256_hex(seal_payload)
-    expected_blake3 = blake3_hex(seal_payload)
+    expected_sha512 = sha512_hex(seal_payload)
 
     cond do
       batch.sha256_digest != expected_sha256 ->
         {:error, {:sha256_mismatch, expected: expected_sha256, got: batch.sha256_digest}}
 
-      batch.blake3_digest != expected_blake3 ->
-        {:error, {:blake3_mismatch, expected: expected_blake3, got: batch.blake3_digest}}
+      batch.sha512_digest != expected_sha512 ->
+        {:error, {:sha512_mismatch, expected: expected_sha512, got: batch.sha512_digest}}
 
       true ->
         :ok
@@ -645,7 +645,7 @@ defmodule AshGraphLaw.TwoStageLake do
       "rejected_ids" => ws.rejected_ids,
       "nquads" => ws.nquads,
       "slice_sha256" => ws.slice_sha256,
-      "slice_blake3" => ws.slice_blake3,
+      "slice_sha512" => ws.slice_sha512,
       "receipt" => Receipt.to_map(ws.receipt)
     })
   end
@@ -659,9 +659,9 @@ defmodule AshGraphLaw.TwoStageLake do
       "admitted_count" => batch.admitted_count,
       "nquads" => batch.nquads,
       "source_slice_sha256" => batch.source_slice_sha256,
-      "source_slice_blake3" => batch.source_slice_blake3,
+      "source_slice_sha512" => batch.source_slice_sha512,
       "working_set_sha256" => batch.working_set_sha256,
-      "working_set_blake3" => batch.working_set_blake3,
+      "working_set_sha512" => batch.working_set_sha512,
       "receipt" => Receipt.to_map(batch.receipt)
     })
   end
@@ -670,7 +670,7 @@ defmodule AshGraphLaw.TwoStageLake do
     :crypto.hash(:sha256, bin) |> Base.encode16(case: :lower)
   end
 
-  defp blake3_hex(bin) when is_binary(bin) do
+  defp sha512_hex(bin) when is_binary(bin) do
     "sha512:" <> (:crypto.hash(:sha512, bin) |> Base.encode16(case: :lower))
   end
 end

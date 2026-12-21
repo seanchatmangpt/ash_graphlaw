@@ -18,8 +18,8 @@ defmodule AshGraphLaw.Model.Receipt do
   - `:revision` (`string`), required: Backend authority revision.
   - `:added` (`integer`), required: Quads added by the step.
   - `:lease_id` (`string`), nullable: Lease id when the step ran under a lease.
-  - `:plan_blake3` (`string`), nullable: Plan digest for plan steps.
-  - `:subject_blake3` (`string`), nullable: Digest of the external subject, when bound.
+  - `:plan_sha512` (`string`), nullable: Plan digest for plan steps.
+  - `:subject_sha512` (`string`), nullable: Digest of the external subject, when bound.
 
   `from_map/1` never raises and `to_map/1` re-emits unknown keys, so a decoded value round-trips.
   A decoded model is an observation and grants no authority.
@@ -33,8 +33,8 @@ defmodule AshGraphLaw.Model.Receipt do
     :revision,
     :added,
     :lease_id,
-    :plan_blake3,
-    :subject_blake3,
+    :plan_sha512,
+    :subject_sha512,
     extra: %{}
   ]
 
@@ -46,12 +46,12 @@ defmodule AshGraphLaw.Model.Receipt do
           revision: String.t(),
           added: integer(),
           lease_id: String.t(),
-          plan_blake3: String.t(),
-          subject_blake3: String.t(),
+          plan_sha512: String.t(),
+          subject_sha512: String.t(),
           extra: %{optional(String.t()) => term()}
         }
 
-  @keys ["parent", "child", "step", "authority", "revision", "added", "lease_id", "plan_blake3", "subject_blake3"]
+  @keys ["parent", "child", "step", "authority", "revision", "added", "lease_id", "plan_sha512", "subject_sha512"]
 
   @required ["parent", "child", "step", "authority", "revision", "added"]
 
@@ -79,8 +79,8 @@ defmodule AshGraphLaw.Model.Receipt do
       revision: Map.get(wire, "revision"),
       added: Map.get(wire, "added"),
       lease_id: Map.get(wire, "lease_id"),
-      plan_blake3: Map.get(wire, "plan_blake3"),
-      subject_blake3: Map.get(wire, "subject_blake3"),
+      plan_sha512: Map.get(wire, "plan_sha512"),
+      subject_sha512: Map.get(wire, "subject_sha512"),
       extra: Map.drop(wire, @keys)
     }
   end
@@ -102,8 +102,8 @@ defmodule AshGraphLaw.Model.Receipt do
         "revision",
         "added",
         "lease_id",
-        "plan_blake3",
-        "subject_blake3"
+        "plan_sha512",
+        "subject_sha512"
       ]
       |> Enum.zip([
         model.parent,
@@ -113,8 +113,8 @@ defmodule AshGraphLaw.Model.Receipt do
         model.revision,
         model.added,
         model.lease_id,
-        model.plan_blake3,
-        model.subject_blake3
+        model.plan_sha512,
+        model.subject_sha512
       ])
       |> Enum.reject(fn {k, v} -> is_nil(v) and k not in @required end)
       |> Map.new()

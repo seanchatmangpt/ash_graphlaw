@@ -19,8 +19,8 @@ defmodule AshGraphLaw.Result.Capabilities do
   - `:other_dialects` (`list<string>`): Non-RDF dialect wire names.
   - `:ops` (`list<string>`): ABI op names in registry order.
   - `:registry_schema` (`string`): Registry schema id; absent on engines older than v26.10.28.
-  - `:registry_blake3` (`string`): Registry digest; absent on engines older than v26.10.28.
-  - `:surface_blake3` (`string`): Surface digest; absent on engines older than v26.10.28.
+  - `:registry_sha512` (`string`): Registry digest; absent on engines older than v26.10.28.
+  - `:surface_sha512` (`string`): Surface digest; absent on engines older than v26.10.28.
 
   `:raw` is the entire decoded response map (including `"ok"`), so `from_map(m).raw == m` for every
   `m`, including responses that carry fields this version does not model. `from_map/1` never raises:
@@ -38,8 +38,8 @@ defmodule AshGraphLaw.Result.Capabilities do
     :other_dialects,
     :ops,
     :registry_schema,
-    :registry_blake3,
-    :surface_blake3,
+    :registry_sha512,
+    :surface_sha512,
     :raw
   ]
 
@@ -52,8 +52,8 @@ defmodule AshGraphLaw.Result.Capabilities do
           other_dialects: term(),
           ops: term(),
           registry_schema: term(),
-          registry_blake3: term(),
-          surface_blake3: term(),
+          registry_sha512: term(),
+          surface_sha512: term(),
           raw: term()
         }
 
@@ -72,8 +72,8 @@ defmodule AshGraphLaw.Result.Capabilities do
       other_dialects: Decode.get(map, "other_dialects", "list<string>"),
       ops: Decode.get(map, "ops", "list<string>"),
       registry_schema: Decode.get(map, "registry_schema", "string"),
-      registry_blake3: Decode.get(map, "registry_blake3", "string"),
-      surface_blake3: Decode.get(map, "surface_blake3", "string"),
+      registry_sha512: Decode.get(map, "registry_sha512", "string"),
+      surface_sha512: Decode.get(map, "surface_sha512", "string"),
       raw: map
     }
   end
