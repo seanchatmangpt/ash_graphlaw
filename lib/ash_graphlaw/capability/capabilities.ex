@@ -119,7 +119,7 @@ defmodule AshGraphLaw.Capability.Capabilities do
       default: nil
     },
     %{
-      name: "registry_blake3",
+      name: "registry_sha512",
       order: 9,
       type: "string",
       required: false,
@@ -129,7 +129,7 @@ defmodule AshGraphLaw.Capability.Capabilities do
       default: nil
     },
     %{
-      name: "surface_blake3",
+      name: "surface_sha512",
       order: 10,
       type: "string",
       required: false,

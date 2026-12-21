@@ -5,7 +5,7 @@
 
 defmodule AshGraphLaw.Result.Term do
   @moduledoc ~S"""
-  A SPARQL-JSON-like term in a decoded result (registry `blake3:6e1103673508ade20f2276e93c7c948dd4f7c31689a25a325fac4a308856035d`).
+  A SPARQL-JSON-like term in a decoded result (registry digest uses SHA-512 ABI v2).
 
   The wire object `{"type": ..., "value": ..., "datatype": ..., "xml:lang": ...}` becomes
   `%AshGraphLaw.Result.Term{type: ..., value: ..., datatype: ..., lang: ..., raw: original_map}`.

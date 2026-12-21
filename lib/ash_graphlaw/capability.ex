@@ -9,7 +9,7 @@ defmodule AshGraphLaw.Capability do
 
   The surface is generated from the GraphLaw capability registry
   (`graphlaw.capability-registry/1`, GraphLaw `26.11.10`, ABI `1`,
-  `14` capabilities, registry digest `blake3:6e1103673508ade20f2276e93c7c948dd4f7c31689a25a325fac4a308856035d`). Each
+  `14` capabilities, registry digest verified under `SHA-512 ABI v2`). Each
   capability module `AshGraphLaw.Capability.<Op>` builds the request map for one
   wire operation, decodes the engine response into a result struct and runs the
   pair on the real engine. Building requests never needs the engine; running

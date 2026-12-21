@@ -253,23 +253,23 @@ defmodule AshGraphLaw.Parity do
 
   defp p3(reg, live) do
     computed = computed_surface_digest(live)
-    live_surface = Map.get(live, "surface_blake3") || Map.get(live, "surface_sha256")
-    live_registry = Map.get(live, "registry_blake3") || Map.get(live, "registry_sha256")
+    live_surface = Map.get(live, "surface_sha512") || Map.get(live, "surface_sha256")
+    live_registry = Map.get(live, "registry_sha512") || Map.get(live, "registry_sha256")
     live_schema = Map.get(live, "registry_schema")
 
     parts = [
-      {"computed_surface_blake3", same_digest?(computed, reg.surface_digest)},
-      {"live_surface_blake3", live_surface == nil or same_digest?(live_surface, reg.surface_digest)},
-      {"live_registry_blake3", live_registry == nil or same_digest?(live_registry, reg.digest)},
+      {"computed_surface_sha512", same_digest?(computed, reg.surface_digest)},
+      {"live_surface_sha512", live_surface == nil or same_digest?(live_surface, reg.surface_digest)},
+      {"live_registry_sha512", live_registry == nil or same_digest?(live_registry, reg.digest)},
       {"live_registry_schema", live_schema == nil or same_digest?(live_schema, reg.schema)}
     ]
 
     evidence = %{
-      "expected_surface_blake3" => reg.surface_digest,
-      "computed_surface_blake3" => computed,
-      "live_surface_blake3" => live_surface,
-      "expected_registry_blake3" => reg.digest,
-      "live_registry_blake3" => if(live_registry == nil, do: "UNKNOWN", else: live_registry),
+      "expected_surface_sha512" => reg.surface_digest,
+      "computed_surface_sha512" => computed,
+      "live_surface_sha512" => live_surface,
+      "expected_registry_sha512" => reg.digest,
+      "live_registry_sha512" => if(live_registry == nil, do: "UNKNOWN", else: live_registry),
       "mismatched" => for({name, false} <- parts, do: name)
     }
 
@@ -545,16 +545,17 @@ defmodule AshGraphLaw.Parity do
          {:ok, %{} = doc} <- Jason.decode(raw) do
       recomputed = apply(@json, :digest, [doc])
 
+      declared = Map.get(doc, "registry_sha512") || Map.get(doc, "registry_sha256")
+
       evidence = %{
         "path" => path,
         "recomputed" => recomputed,
-        "declared" => Map.get(doc, "registry_blake3") || Map.get(doc, "registry_sha256"),
+        "declared" => declared,
         "registry_module" => reg.digest
       }
 
       verdict(
-        same_digest?(recomputed, reg.digest) and
-          same_digest?(Map.get(doc, "registry_blake3") || Map.get(doc, "registry_sha256"), reg.digest),
+        same_digest?(recomputed, reg.digest) and same_digest?(declared, reg.digest),
         evidence
       )
     else
@@ -730,8 +731,8 @@ defmodule AshGraphLaw.Parity do
       "schema" => @schema,
       "graphlaw_version" => reg.graphlaw_version,
       "registry_schema" => reg.schema,
-      "registry_blake3" => reg.digest,
-      "surface_blake3" => reg.surface_digest,
+      "registry_sha512" => reg.digest,
+      "surface_sha512" => reg.surface_digest,
       "engine" => engine,
       "checks" => checks
     }

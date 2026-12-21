@@ -66,8 +66,8 @@ defmodule AshGraphLaw.Capability.DuckDB do
       type: "string",
       required: false,
       nullable: false,
-      doc: "Digest algorithm for the compaction receipt (\"sha256\" or \"blake3\").",
-      enum: ["sha256", "blake3"],
+      doc: "Digest algorithm for the compaction receipt (\"sha256\" or \"sha512\").",
+      enum: ["sha256", "sha512"],
       default: "sha256"
     }
   ]
