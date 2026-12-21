@@ -23,6 +23,7 @@
 # ontology.ttl (aex installer target-mode individuals), never in the generated projection.
 
 set -uo pipefail
+export PATH="/opt/homebrew/opt/erlang/bin:/opt/homebrew/opt/elixir/bin:$PATH"
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 scratch=""

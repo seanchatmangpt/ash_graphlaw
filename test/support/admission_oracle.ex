@@ -672,6 +672,6 @@ defmodule AshGraphLaw.Test.AdmissionOracle do
   end
 
   defp blake3_hex(bytes) do
-    AshGraphLaw.Blake3.hex_digest(bytes)
+    "sha512:" <> (:crypto.hash(:sha512, bytes) |> Base.encode16(case: :lower))
   end
 end

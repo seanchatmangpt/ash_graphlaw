@@ -185,20 +185,9 @@ defmodule AshGraphLaw.Integration.LawTest do
 
     defp hex(bin), do: Base.encode16(bin, case: :lower)
 
-    # BLAKE3 lowercase hex via the external `b3sum` (as CanonicalJSON.blake3/1).
-    defp blake3hex(bytes) do
-      path = Path.join(System.tmp_dir!(), "ash-graphlaw-law-#{System.unique_integer([:positive])}")
-
-      try do
-        File.write!(path, bytes)
-
-        case System.cmd("b3sum", [path], stderr_to_stdout: true) do
-          {out, 0} -> out |> String.split() |> List.first()
-          {out, code} -> raise "b3sum failed (exit #{code}): #{String.trim(out)}"
-        end
-      after
-        File.rm(path)
-      end
+    # SHA-512 ABI v2 full 128-hex lowercase digest via :crypto (zero b3sum / BLAKE3).
+    defp sha512_digest(bytes) do
+      "sha512:" <> (:crypto.hash(:sha512, bytes) |> Base.encode16(case: :lower))
     end
 
     defp signed_lease({pub, priv}, expires, tamper_expires \\ nil) do
@@ -217,8 +206,8 @@ defmodule AshGraphLaw.Integration.LawTest do
           "issued_unix" => 0
         },
         "attestation" => %{
-          "key_id" => blake3hex(pub),
-          "payload_blake3" => blake3hex(payload),
+          "key_id" => sha512_digest(pub),
+          "payload_sha512" => sha512_digest(payload),
           "signature" => hex(sig)
         }
       }

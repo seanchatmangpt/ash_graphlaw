@@ -25,7 +25,7 @@ defmodule AshGraphLaw.CgapBridge do
 
   import Bitwise
 
-  alias AshGraphLaw.Blake3
+  # Note: active hashing has been migrated to OTP :crypto SHA-512 ABI v2.
 
   # ---------------------------------------------------------------------------
   # 1. pccf-verifier-wasm (736 B PCCf envelope)
@@ -104,15 +104,15 @@ defmodule AshGraphLaw.CgapBridge do
     }
   end
 
-  @doc "Computes the canonical 32-byte BLAKE3 digest over a 736-byte PCCf envelope."
+  @doc "Computes the canonical 32-byte SHA-256 digest over a 736-byte PCCf envelope (legacy 32-byte slot)."
   @spec compute_pccf_envelope_digest(<<_::5888>>) :: <<_::256>>
   def compute_pccf_envelope_digest(<<prefix::binary-size(24), _digest::binary-size(32), suffix::binary-size(680)>>) do
-    blake3_hash(@pccf_digest_domain <> prefix <> suffix)
+    :crypto.hash(:sha256, @pccf_digest_domain <> prefix <> suffix)
   end
 
   @doc """
   Seals a 736-byte PCCf envelope by writing `PCCF0001` into `epoch_gamma` (bytes 56..64)
-  and the canonical BLAKE3 digest into `epoch_anchor_digest` (bytes 24..56).
+  and the canonical 32-byte SHA-256 digest into `epoch_anchor_digest` (bytes 24..56).
   """
   @spec seal_pccf_envelope(binary()) ::
           {:ok, <<_::5888>>} | {:error, {:pccf_r01_bad_length, non_neg_integer(), String.t()}}
@@ -120,7 +120,7 @@ defmodule AshGraphLaw.CgapBridge do
         <<prefix::binary-size(24), _digest::binary-size(32), _gamma::binary-size(8),
           bulletproof::binary-size(@pccf_bulletproof_len)>>
       ) do
-    digest = blake3_hash(@pccf_digest_domain <> prefix <> @pccf_magic <> bulletproof)
+    digest = :crypto.hash(:sha256, @pccf_digest_domain <> prefix <> @pccf_magic <> bulletproof)
     {:ok, <<prefix::binary, digest::binary, @pccf_magic::binary, bulletproof::binary>>}
   end
 
@@ -213,9 +213,11 @@ defmodule AshGraphLaw.CgapBridge do
       rem(div(len, @blake3_chunk_len), 4) == 0
   end
 
-  @doc "Computes the 32-byte BLAKE3 digest of `data` (byte-identical to `cgap_blake3::hash`)."
-  @spec blake3_hash(binary()) :: <<_::256>>
-  defdelegate blake3_hash(data), to: Blake3, as: :hash
+  @doc "Computes the ABI v2 full 128-hex lowercase `sha512:` digest of `data`."
+  @spec sha512_digest(binary()) :: String.t()
+  def sha512_digest(data) when is_binary(data) do
+    "sha512:" <> (:crypto.hash(:sha512, data) |> Base.encode16(case: :lower))
+  end
 
   # ---------------------------------------------------------------------------
   # 3. cgap-gate (128 B CgapFrameHeader + 80 B P28LicenseAttestation)
@@ -262,7 +264,7 @@ defmodule AshGraphLaw.CgapBridge do
   @spec encode_gate_frame(binary(), keyword()) :: binary()
   def encode_gate_frame(payload, opts \\ []) when is_binary(payload) do
     flags = Keyword.get(opts, :flags, 0x04)
-    digest = Keyword.get(opts, :oabi_digest, blake3_hash(payload))
+    digest = Keyword.get(opts, :oabi_digest, :crypto.hash(:sha256, payload))
     att_flags = Keyword.get(opts, :attestation_flags, @p28_flag_root)
     ceiling = Keyword.get(opts, :safe_harbor_ceiling_cents, @p28_safe_harbor_ceiling_cents)
     att_digest = Keyword.get(opts, :attestation_digest, digest)
@@ -302,7 +304,7 @@ defmodule AshGraphLaw.CgapBridge do
       not valid_p28_attestation?(p28_magic, p28_version, att_flags, ceiling_cents, upstream_receipt) ->
         {:error, {@cgap_err_p28_spoliation, :p28_spoliation}}
 
-      blake3_hash(payload) != oabi_digest ->
+      :crypto.hash(:sha256, payload) != oabi_digest ->
         {:error, {@cgap_err_oabi_mismatch, :oabi_digest_mismatch}}
 
       true ->

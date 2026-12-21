@@ -20,7 +20,7 @@ defmodule AshGraphLaw.TwoStageLake do
        N-Quad statements, refusing vacuous projections where nothing is admitted.
     3. **Dual-Digest Receipt Sealing**: seals the hydrated working set with
        both SHA-256 (`:crypto.hash(:sha256, ...)`) and BLAKE3-256
-       (`AshGraphLaw.Blake3.hash/1`) over canonical sorted-key JSON
+       (OTP `:crypto.hash(:sha512, ...)` ABI v2) over canonical sorted-key JSON
        (`AshGraphLaw.Evidence.canonical_json/1`), bound to an
        `AshGraphLaw.Model.Receipt`.
     4. **Sealed Write-Forward Flush (`emit_flush_batch/2`)**: verifies the
@@ -28,7 +28,7 @@ defmodule AshGraphLaw.TwoStageLake do
        content-addressed `FlushBatch` for Stage 2 bulk ingestion.
   """
 
-  alias AshGraphLaw.Blake3
+  # Active Blake3 usage migrated to SHA-512 ABI v2 (full 128-hex lowercase `sha512:`).
   alias AshGraphLaw.Capability.Limits
   alias AshGraphLaw.Evidence
   alias AshGraphLaw.Model.Receipt
@@ -671,6 +671,6 @@ defmodule AshGraphLaw.TwoStageLake do
   end
 
   defp blake3_hex(bin) when is_binary(bin) do
-    Blake3.hex_digest(bin)
+    "sha512:" <> (:crypto.hash(:sha512, bin) |> Base.encode16(case: :lower))
   end
 end

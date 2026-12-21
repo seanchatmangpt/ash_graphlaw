@@ -32,6 +32,7 @@
 # 6 non-deterministic projections (--check), 7 ledger gap (--check-ledger), 8 version drift
 # (--check-versions), 64 usage.
 set -euo pipefail
+export PATH="/opt/homebrew/opt/erlang/bin:/opt/homebrew/opt/elixir/bin:$PATH"
 cd "$(dirname "$0")/.."
 
 packs=(ash-extension-pack graphlaw-ash-capability-pack)

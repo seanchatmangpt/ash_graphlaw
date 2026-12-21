@@ -18,8 +18,6 @@ defmodule AshGraphLaw.Capability.CanonicalJSON do
   term, raise `ArgumentError`: the digest is over canonical bytes and a float has none.
   """
 
-  alias AshGraphLaw.Blake3
-
   @type json :: nil | boolean() | integer() | String.t() | [json()] | %{optional(term()) => json()}
 
   @doc "Canonical JSON bytes of `term`."
@@ -58,43 +56,50 @@ defmodule AshGraphLaw.Capability.CanonicalJSON do
       message: "invalid sha512 digest #{inspect(other)}; expected \"sha512:\" followed by 128 lowercase hex chars"
   end
 
-  # The default BLAKE3 hasher is pure-Elixir `AshGraphLaw.Blake3.hex_digest/1` (compiles under
-  # both host and Popcorn builds with no `File`/`System.cmd`). `config :ash_graphlaw, :blake3_hasher`
-  # may override it with `nil`, a 1-arity fun, or `{m, f, a}` returning 64 lowercase hex chars.
+  # Default digest helper uses OTP `:crypto.hash(:sha512, ...)` (128 lowercase hex chars, ABI v2).
+  # `config :ash_graphlaw, :blake3_hasher` may override it with `nil`, a 1-arity fun, or `{m, f, a}`
+  # returning 128 lowercase hex chars.
 
-  @doc ~s|`"blake3:<hex>"` of the canonical bytes of `term` (defaults to `AshGraphLaw.Blake3`; overridable via `:blake3_hasher`).|
+  @doc ~s|Legacy compatibility entrypoint returning `"sha512:<128-hex>"` of the canonical bytes of `term` via OTP `:crypto.hash(:sha512, ...)`.|
   @spec blake3(json()) :: String.t()
   def blake3(term) do
     bytes = encode(term)
 
     case Application.get_env(:ash_graphlaw, :blake3_hasher, :default) do
-      :default -> wrap_digest(Blake3.hex_digest(bytes))
-      nil -> raise ArgumentError, message: no_hasher_message()
-      fun when is_function(fun, 1) -> wrap_digest(fun.(bytes))
-      {m, f, a} when is_atom(m) and is_atom(f) and is_list(a) -> wrap_digest(apply(m, f, [bytes | a]))
+      :default ->
+        "sha512:" <> Base.encode16(:crypto.hash(:sha512, bytes), case: :lower)
+
+      nil ->
+        raise ArgumentError, message: no_hasher_message()
+
+      fun when is_function(fun, 1) ->
+        wrap_digest(fun.(bytes))
+
+      {m, f, a} when is_atom(m) and is_atom(f) and is_list(a) ->
+        wrap_digest(apply(m, f, [bytes | a]))
     end
   end
 
-  # A hasher result that is not the canonical 64-char lowercase hex form is a loud error, never
+  # A hasher result that is not the canonical 128-char lowercase hex form is a loud error, never
   # a silently wrapped fake digest.
   defp wrap_digest(digest) when is_binary(digest) do
-    if Regex.match?(~r/\A[0-9a-f]{64}\z/, digest) do
-      "blake3:" <> digest
+    if Regex.match?(~r/\A[0-9a-f]{128}\z/, digest) do
+      "sha512:" <> digest
     else
       raise ArgumentError,
-        message: "the injected BLAKE3 hasher returned #{inspect(digest)}; expected 64 lowercase hex chars"
+        message: "the injected hasher returned #{inspect(digest)}; expected 128 lowercase hex chars"
     end
   end
 
   defp wrap_digest(other) do
     raise ArgumentError,
-      message: "the injected BLAKE3 hasher returned #{inspect(other)}; expected a 64-char lowercase hex string"
+      message: "the injected hasher returned #{inspect(other)}; expected a 128-char lowercase hex string"
   end
 
   defp no_hasher_message do
     "no hasher is available: none is " <>
       "injected; set config :ash_graphlaw, :blake3_hasher to a 1-arity fun or {m, f, a} " <>
-      "taking the canonical bytes and returning the 64-char lowercase hex digest"
+      "taking the canonical bytes and returning the 128-char lowercase hex sha512 digest"
   end
 
   @doc """
