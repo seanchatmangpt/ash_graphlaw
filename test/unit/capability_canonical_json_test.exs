@@ -27,7 +27,7 @@ defmodule AshGraphLaw.Unit.CapabilityCanonicalJSONTest do
   }
   @registry_digest "sha256:fc9009ad3b9add8ed2478fa03a4f0d1c9f7d05cdcadd5ff3e0bec74835416fea"
 
-  @surface_sha "blake3:8b53c483622716563c1212325793f136d5e9742c7a2a2787b488ce69ab53f408"
+  @surface_sha "sha512:29fe88f5a1db62bd1ccc4ae4c77c0cdb637b1e200cd8e7ce4bd5b6631fe834dbb47fb4a277e0b91512e217a4c479fd0509c6bc9839f195fd01561780eb79de51"
 
   describe "positive control" do
     test "encode sorts keys and matches the python vector byte for byte" do
@@ -129,8 +129,8 @@ defmodule AshGraphLaw.Unit.CapabilityCanonicalJSONTest do
     end
 
     test "surface_digest/1 never raises on an empty or malformed source" do
-      assert "blake3:" <> hex = CanonicalJSON.surface_digest(%{})
-      assert byte_size(hex) == 64
+      assert "sha512:" <> hex = CanonicalJSON.surface_digest(%{})
+      assert byte_size(hex) == 128
       assert is_binary(CanonicalJSON.surface_digest(%{"ops" => "nope", "rdf_dialects" => 3}))
     end
 
@@ -143,16 +143,32 @@ defmodule AshGraphLaw.Unit.CapabilityCanonicalJSONTest do
   describe "cross-language conformance with the graphlaw registry" do
     @registry_path Path.expand("../../../graphlaw/registry/capability-registry.json", __DIR__)
 
-    test "digest of the emitted registry equals its stored registry_blake3 (when present)" do
+    test "digest of the emitted registry equals its stored registry_sha512 (when present)" do
       case File.read(@registry_path) do
         {:ok, json} ->
           registry = Jason.decode!(json)
-          assert CanonicalJSON.digest(registry) == registry["registry_blake3"]
-          assert CanonicalJSON.surface_digest(registry) == registry["surface_blake3"]
+          assert CanonicalJSON.digest(registry) == registry["registry_sha512"]
+          assert CanonicalJSON.surface_digest(registry) == registry["surface_sha512"]
+          assert CanonicalJSON.validate_sha512_digest!(registry["registry_sha512"]) == registry["registry_sha512"]
+          assert CanonicalJSON.validate_sha512_digest!(registry["surface_sha512"]) == registry["surface_sha512"]
 
         {:error, _} ->
           # The python vectors above carry the conformance obligation until the registry is emitted.
           assert CanonicalJSON.digest(@registry) == @registry_digest
+      end
+    end
+
+    test "negative control: blake3:-prefixed or truncated 64-hex digest fails closed" do
+      assert_raise ArgumentError, fn ->
+        CanonicalJSON.validate_sha512_digest!("blake3:" <> String.duplicate("a", 64))
+      end
+
+      assert_raise ArgumentError, fn ->
+        CanonicalJSON.validate_sha512_digest!("sha512:" <> String.duplicate("a", 64))
+      end
+
+      assert_raise ArgumentError, fn ->
+        CanonicalJSON.validate_sha512_digest!("sha512:" <> String.duplicate("A", 128))
       end
     end
   end

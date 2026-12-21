@@ -15,8 +15,8 @@
 # glx:registrySha256 (or glx:registryBlake3) literal on glx:AshGraphLawProject is rewritten
 # to the same digest.
 # The digest is recomputed from priv/graphlaw/capability-registry.json (DIGEST RULE), with
-# the rule selected by the key the file itself declares: blake3 ("registry_blake3", computed
-# with b3sum) or sha256 (legacy "registry_sha256"); the import is REFUSED when the recomputed
+# the rule selected by the key the file itself declares: sha512 ("registry_sha512", computed
+# with hashlib.sha512) or sha256 (legacy "registry_sha256"); the import is REFUSED when the recomputed
 # digest differs from the declared one. Idempotent.
 # --check writes nothing: exit 1 when ontology.ttl differs from the expected result.
 # In write mode the run also regenerates the A2A v1.0 capability cards in priv/graphlaw/cards/
@@ -49,22 +49,18 @@ def canonical(v):
 
 def digest_of(v, key):
     # Digest-rule-aware: the rule follows the key the file itself declares.
-    if key.endswith("_blake3"):
-        import subprocess
-        p = subprocess.run(["b3sum"], input=canonical(v).encode("utf-8"), capture_output=True)
-        if p.returncode != 0:
-            raise SystemExit("REFUSED(b3sum_failed: %s)" % p.stderr.decode().strip())
-        return "blake3:" + p.stdout.decode().split()[0]
+    if key.endswith("_sha512"):
+        return "sha512:" + hashlib.sha512(canonical(v).encode("utf-8")).hexdigest()
     return "sha256:" + hashlib.sha256(canonical(v).encode("utf-8")).hexdigest()
 
 with open(json_path, encoding="utf-8") as fh:
     doc = json.load(fh)
-if "registry_blake3" in doc:
-    dkey = "registry_blake3"
+if "registry_sha512" in doc:
+    dkey = "registry_sha512"
 elif "registry_sha256" in doc:
     dkey = "registry_sha256"
 else:
-    raise SystemExit("REFUSED(registry_digest_key_absent: no registry_blake3 or registry_sha256)")
+    raise SystemExit("REFUSED(registry_digest_key_absent: no registry_sha512 or registry_sha256)")
 body = {k: v for k, v in doc.items() if k != dkey}
 digest = digest_of(body, dkey)
 if doc.get(dkey) != digest:

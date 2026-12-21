@@ -32,6 +32,32 @@ defmodule AshGraphLaw.Capability.CanonicalJSON do
     "sha256:" <> Base.encode16(:crypto.hash(:sha256, encode(term)), case: :lower)
   end
 
+  @doc ~s|`"sha512:<hex>"` (128 lowercase hex chars) of the canonical bytes of `term` via OTP `:crypto`.|
+  @spec sha512(json()) :: String.t()
+  def sha512(term) do
+    "sha512:" <> Base.encode16(:crypto.hash(:sha512, encode(term)), case: :lower)
+  end
+
+  @doc """
+  Validates that `digest` is a full 128-char lowercase hex `sha512:` digest.
+  Fails closed (raises `ArgumentError`) on `blake3:` prefixes, truncated 64-hex digests, or any
+  non-canonical form.
+  """
+  @spec validate_sha512_digest!(term()) :: String.t()
+  def validate_sha512_digest!("sha512:" <> hex = digest) when byte_size(hex) == 128 do
+    if Regex.match?(~r/\A[0-9a-f]{128}\z/, hex) do
+      digest
+    else
+      raise ArgumentError,
+        message: "invalid sha512 digest #{inspect(digest)}; expected 128 lowercase hex chars"
+    end
+  end
+
+  def validate_sha512_digest!(other) do
+    raise ArgumentError,
+      message: "invalid sha512 digest #{inspect(other)}; expected \"sha512:\" followed by 128 lowercase hex chars"
+  end
+
   # The default BLAKE3 hasher is pure-Elixir `AshGraphLaw.Blake3.hex_digest/1` (compiles under
   # both host and Popcorn builds with no `File`/`System.cmd`). `config :ash_graphlaw, :blake3_hasher`
   # may override it with `nil`, a 1-arity fun, or `{m, f, a}` returning 64 lowercase hex chars.
@@ -66,26 +92,32 @@ defmodule AshGraphLaw.Capability.CanonicalJSON do
   end
 
   defp no_hasher_message do
-    "no BLAKE3 hasher is available: this build has no host hasher (b3sum) and none is " <>
+    "no hasher is available: none is " <>
       "injected; set config :ash_graphlaw, :blake3_hasher to a 1-arity fun or {m, f, a} " <>
       "taking the canonical bytes and returning the 64-char lowercase hex digest"
   end
 
   @doc """
-  Registry digest: `blake3/1` of the registry document with the `"registry_blake3"` key removed
-  (v26.10.28+ registries); registries of the `registry_sha256` era fall back to `sha256/1`.
+  Registry digest: `sha512/1` of the registry document with the `"registry_sha512"` key removed
+  (ABI v2); falls back to `blake3/1` for legacy `"registry_blake3"` or `sha256/1` for
+  `"registry_sha256"`.
   """
   @spec digest(map()) :: String.t()
   def digest(registry) when is_map(registry) do
-    if Map.has_key?(registry, "registry_blake3") or Map.has_key?(registry, :registry_blake3) do
-      registry |> Map.drop(["registry_blake3", :registry_blake3]) |> blake3()
-    else
-      registry |> Map.drop(["registry_sha256", :registry_sha256]) |> sha256()
+    cond do
+      Map.has_key?(registry, "registry_sha512") or Map.has_key?(registry, :registry_sha512) ->
+        registry |> Map.drop(["registry_sha512", :registry_sha512]) |> sha512()
+
+      Map.has_key?(registry, "registry_blake3") or Map.has_key?(registry, :registry_blake3) ->
+        registry |> Map.drop(["registry_blake3", :registry_blake3]) |> blake3()
+
+      true ->
+        registry |> Map.drop(["registry_sha256", :registry_sha256]) |> sha256()
     end
   end
 
   @doc """
-  Surface digest: `blake3/1` of
+  Surface digest: `sha512/1` of
   `%{"abi_version", "ops", "other_dialects", "rdf_dialects"}` extracted from a `capabilities`
   response or a registry document (string or atom keys). Op and dialect entries may be names
   or maps carrying a `name`. Absent members contribute `[]` (`abi_version` contributes `nil`).
@@ -99,11 +131,16 @@ defmodule AshGraphLaw.Capability.CanonicalJSON do
       "rdf_dialects" => names(fetch(source, "rdf_dialects"))
     }
 
-    legacy? =
-      (Map.has_key?(source, "surface_sha256") or Map.has_key?(source, :surface_sha256)) and
-        not (Map.has_key?(source, "surface_blake3") or Map.has_key?(source, :surface_blake3))
+    has_sha512? = Map.has_key?(source, "surface_sha512") or Map.has_key?(source, :surface_sha512)
+    has_blake3? = Map.has_key?(source, "surface_blake3") or Map.has_key?(source, :surface_blake3)
+    has_sha256? = Map.has_key?(source, "surface_sha256") or Map.has_key?(source, :surface_sha256)
 
-    if legacy?, do: sha256(surface), else: blake3(surface)
+    cond do
+      has_sha512? -> sha512(surface)
+      has_blake3? -> blake3(surface)
+      has_sha256? -> sha256(surface)
+      true -> sha512(surface)
+    end
   end
 
   defp fetch(map, key) do

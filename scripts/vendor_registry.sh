@@ -13,7 +13,7 @@
 # DIGEST RULE (canonical JSON: sorted keys, compact separators, raw UTF-8, integers only,
 # digest key removed) and the copy is REFUSED when it differs from the digest the file
 # declares. Both digest rules are accepted: sha256 (legacy "registry_sha256"/"surface_sha256"
-# keys) and blake3 ("registry_blake3"/"surface_blake3", computed with b3sum) — the rule is
+# keys) and sha512 ("registry_sha512"/"surface_sha512", computed with hashlib.sha512) — the rule is
 # selected by which key the file itself carries. --check writes nothing: exit 1 when
 # priv/graphlaw differs from the source.
 set -euo pipefail
@@ -60,20 +60,16 @@ def no_floats(v, path="$"):
         for i, x in enumerate(v):
             no_floats(x, "%s[%d]" % (path, i))
 
-def b3(v):
-    import subprocess
-    p = subprocess.run(["b3sum"], input=canonical(v).encode("utf-8"), capture_output=True)
-    if p.returncode != 0:
-        raise SystemExit("REFUSED(b3sum_failed: %s)" % p.stderr.decode().strip())
-    return "blake3:" + p.stdout.decode().split()[0]
+def sha512(v):
+    return "sha512:" + hashlib.sha512(canonical(v).encode("utf-8")).hexdigest()
 
 def sha(v):
     return "sha256:" + hashlib.sha256(canonical(v).encode("utf-8")).hexdigest()
 
 def digest_of(v, key):
     # Digest-rule-aware: the rule follows the key the file itself declares.
-    if key.endswith("_blake3"):
-        return b3(v)
+    if key.endswith("_sha512"):
+        return sha512(v)
     return sha(v)
 
 src = sys.argv[1]
@@ -82,12 +78,12 @@ with open(src, encoding="utf-8") as fh:
 no_floats(doc)
 if doc.get("schema") != "graphlaw.capability-registry/1":
     raise SystemExit("REFUSED(registry_schema: %r)" % doc.get("schema"))
-if "registry_blake3" in doc:
-    dkey = "registry_blake3"
+if "registry_sha512" in doc:
+    dkey = "registry_sha512"
 elif "registry_sha256" in doc:
     dkey = "registry_sha256"
 else:
-    raise SystemExit("REFUSED(registry_digest_key_absent: no registry_blake3 or registry_sha256)")
+    raise SystemExit("REFUSED(registry_digest_key_absent: no registry_sha512 or registry_sha256)")
 declared = doc[dkey]
 body = {k: v for k, v in doc.items() if k != dkey}
 actual = digest_of(body, dkey)
@@ -99,12 +95,12 @@ surface = {
     "other_dialects": [d["name"] for d in doc["other_dialects"]],
     "rdf_dialects": [d["name"] for d in doc["rdf_dialects"]],
 }
-if "surface_blake3" in doc:
-    skey = "surface_blake3"
+if "surface_sha512" in doc:
+    skey = "surface_sha512"
 elif "surface_sha256" in doc:
     skey = "surface_sha256"
 else:
-    raise SystemExit("REFUSED(surface_digest_key_absent: no surface_blake3 or surface_sha256)")
+    raise SystemExit("REFUSED(surface_digest_key_absent: no surface_sha512 or surface_sha256)")
 if doc.get(skey) != digest_of(surface, skey):
     raise SystemExit("REFUSED(surface_digest_mismatch: declared %s computed %s)" % (doc.get(skey), digest_of(surface, skey)))
 print("registry digest ok: %s (%d ops)" % (actual, len(doc["ops"])))

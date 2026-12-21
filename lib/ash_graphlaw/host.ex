@@ -221,33 +221,18 @@ defmodule AshGraphLaw.Host do
   def memory_size(server \\ __MODULE__, timeout \\ 5_000), do: call_simple(server, :memory_size, timeout)
 
   @doc """
-  BLAKE3 hex digest (64 lowercase hex chars) of `data` via the external `b3sum` tool.
+  SHA-512 hex digest (128 lowercase hex chars) of `data` via OTP built-in `:crypto`.
+  """
+  @spec sha512_digest(binary()) :: String.t()
+  def sha512_digest(data) when is_binary(data) do
+    :crypto.hash(:sha512, data) |> Base.encode16(case: :lower)
+  end
 
-  This is the host default hasher behind `AshGraphLaw.Capability.CanonicalJSON.blake3/1`
-  (injected there through `config :ash_graphlaw, :blake3_hasher`). The shell-out lives in this
-  host-only module -- rejected from the Popcorn build -- so the canonical-JSON module compiles
-  pure: no `File`, no `System.cmd`. The digest bytes are identical to the moved implementation.
+  @doc """
+  Deprecated compatibility alias for `sha512_digest/1`.
   """
   @spec b3sum_digest(binary()) :: String.t()
-  def b3sum_digest(data) when is_binary(data) do
-    nonce = :crypto.strong_rand_bytes(8) |> Base.encode16(case: :lower)
-    path = Path.join(System.tmp_dir!(), "ash-graphlaw-canonical-#{nonce}")
-
-    try do
-      File.write!(path, data)
-
-      case System.cmd("b3sum", [path], stderr_to_stdout: true) do
-        {out, 0} ->
-          out |> String.split() |> List.first()
-
-        {out, code} ->
-          raise ArgumentError,
-            message: "b3sum failed (exit #{code}): #{String.trim(out)}"
-      end
-    after
-      File.rm(path)
-    end
-  end
+  def b3sum_digest(data) when is_binary(data), do: sha512_digest(data)
 
   defp call_simple(server, message, timeout) do
     GenServer.call(server, message, timeout)
