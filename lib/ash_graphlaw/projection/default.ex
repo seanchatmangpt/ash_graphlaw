@@ -146,7 +146,7 @@ defmodule AshGraphLaw.Projection.Default do
   defp drop_nil_pk(pk), do: if(Enum.any?(pk, fn {_k, v} -> is_nil(v) end), do: %{}, else: pk)
 
   defp subject_kind(%{__struct__: mod}), do: mod
-  defp subject_kind(other), do: other |> :erlang.term_to_binary() |> byte_size() |> then(&{:term, &1})
+  defp subject_kind(other), do: other |> :erlang.term_to_binary([:deterministic]) |> byte_size() |> then(&{:term, &1})
 
   defp render(lines) do
     text = lines |> Enum.uniq() |> Enum.sort() |> Enum.map_join(&(&1 <> "\n"))
