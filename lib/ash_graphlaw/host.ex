@@ -230,7 +230,8 @@ defmodule AshGraphLaw.Host do
   """
   @spec b3sum_digest(binary()) :: String.t()
   def b3sum_digest(data) when is_binary(data) do
-    path = Path.join(System.tmp_dir!(), "ash-graphlaw-canonical-#{System.unique_integer([:positive])}")
+    nonce = :crypto.strong_rand_bytes(8) |> Base.encode16(case: :lower)
+    path = Path.join(System.tmp_dir!(), "ash-graphlaw-canonical-#{nonce}")
 
     try do
       File.write!(path, data)
