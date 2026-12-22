@@ -71,10 +71,11 @@ defmodule AshGraphLaw.Capability.Registry do
   @schema "graphlaw.capability-registry/1"
   @graphlaw_version "26.11.25"
   @abi_version 1
-  # Pinned legacy @graphlaw_version 26.11.25 / @abi_version 1 digests kept verbatim;
-  # awaiting authoritative graphlaw SHA-512 registry recomputation (0xE820).
-  @digest "blake3:5a0ca3cd5f8dba59392eac9f2feed93622e99bd74bc7f97216fcfdc22fda5acc"
-  @surface_digest "blake3:da96e1375a76610b5d91aedb9b01d5ac0807b0f850ce4440628c37a3b96b9ee9"
+  # Recomputed via SHA-512 over canonical JSON of priv/graphlaw/capability-registry.json
+  # (@graphlaw_version 26.11.25 / @abi_version 1; dropping registry_blake3 for @digest, and
+  # {abi_version, ops, other_dialects, rdf_dialects} for @surface_digest).
+  @digest "sha512:a96bedb275531efe367e238205e92c06069accc6ecc1984e371d1cefdb3fd51572d502bc75705a9471e2ec0c27505161a66ee1b8524c61969056b9e6b3c3c8e2"
+  @surface_digest "sha512:c5fa7046ca88a63ab1b5ad0d2f3e13ab8ff925fd9532a795cf2875bc6fa172d3a115a88f162b82d9353987ba39ac6267e12a29d70bbf5b64cc1b9b04ffb38fa1"
 
   @names [
     "capabilities",

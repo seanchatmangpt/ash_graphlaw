@@ -167,6 +167,10 @@ defmodule AshGraphLaw.Unit.CapabilityCanonicalJSONTest do
       end
 
       assert_raise ArgumentError, fn ->
+        CanonicalJSON.validate_sha512_digest!(legacy_prefix <> String.duplicate("a", 128))
+      end
+
+      assert_raise ArgumentError, fn ->
         CanonicalJSON.validate_sha512_digest!("sha512:" <> String.duplicate("a", 64))
       end
 

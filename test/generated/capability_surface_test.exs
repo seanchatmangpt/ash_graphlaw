@@ -18,8 +18,8 @@ defmodule AshGraphLaw.Generated.CapabilitySurfaceTest do
   alias AshGraphLaw.Result.Term
 
   @registry_op_count 14
-  @registry_digest "blake3:5a0ca3cd5f8dba59392eac9f2feed93622e99bd74bc7f97216fcfdc22fda5acc"
-  @surface_digest "blake3:da96e1375a76610b5d91aedb9b01d5ac0807b0f850ce4440628c37a3b96b9ee9"
+  @registry_digest "sha512:a96bedb275531efe367e238205e92c06069accc6ecc1984e371d1cefdb3fd51572d502bc75705a9471e2ec0c27505161a66ee1b8524c61969056b9e6b3c3c8e2"
+  @surface_digest "sha512:c5fa7046ca88a63ab1b5ad0d2f3e13ab8ff925fd9532a795cf2875bc6fa172d3a115a88f162b82d9353987ba39ac6267e12a29d70bbf5b64cc1b9b04ffb38fa1"
 
   # name, capability module, generated result module (nil when overridden), tag field (nil when
   # untagged), response field keys, required request field names, minimal valid args
@@ -39,8 +39,8 @@ defmodule AshGraphLaw.Generated.CapabilitySurfaceTest do
         :other_dialects,
         :ops,
         :registry_schema,
-        :registry_blake3,
-        :surface_blake3
+        :registry_sha512,
+        :surface_sha512
       ],
       required: [],
       args: []
@@ -194,14 +194,14 @@ defmodule AshGraphLaw.Generated.CapabilitySurfaceTest do
     %{
       name: "Receipt",
       module: AshGraphLaw.Model.Receipt,
-      keys: [:parent, :child, :step, :authority, :revision, :added, :lease_id, :plan_blake3, :subject_blake3],
+      keys: [:parent, :child, :step, :authority, :revision, :added, :lease_id, :plan_sha512, :subject_sha512],
       required: ["parent", "child", "step", "authority", "revision", "added"]
     },
     %{
       name: "Attestation",
       module: AshGraphLaw.Model.Attestation,
-      keys: [:payload_blake3, :key_id, :signature],
-      required: ["payload_blake3", "key_id", "signature"]
+      keys: [:payload_sha512, :key_id, :signature],
+      required: ["payload_sha512", "key_id", "signature"]
     },
     %{
       name: "Plan",
