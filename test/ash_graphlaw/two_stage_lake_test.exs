@@ -41,7 +41,7 @@ defmodule AshGraphLaw.TwoStageLakeTest do
   end
 
   describe "hydrate_slice/2 bounded hydration & O* policy projection" do
-    test "hydrates a bounded list of 64-bit IDs, applies O* projection, and seals SHA-256 + BLAKE3" do
+    test "hydrates a bounded list of 64-bit IDs, applies O* projection, and seals SHA-256 + SHA-512" do
       ids = [300, 100, 200, 100]
 
       assert {:ok, %HydratedWorkingSet{} = ws} =
@@ -58,12 +58,12 @@ defmodule AshGraphLaw.TwoStageLakeTest do
       assert ws.rejected_ids == [200]
       assert ws.standing == :admitted
       assert byte_size(ws.sha256_digest) == 64
-      assert byte_size(ws.blake3_digest) == 64
+      assert byte_size(ws.sha512_digest) == 135
       assert ws.receipt.step == "two_stage_lake:hydrate"
       assert ws.receipt.added == 2
       assert ws.receipt.lease_id == "lease-001"
-      assert byte_size(ws.receipt.plan_blake3) == 64
-      assert byte_size(ws.receipt.subject_blake3) == 64
+      assert byte_size(ws.receipt.plan_sha512) == 135
+      assert byte_size(ws.receipt.subject_sha512) == 135
       assert ws.nquads =~ "<urn:graphlaw:id:100>"
       assert ws.nquads =~ "<urn:graphlaw:id:300>"
       refute ws.nquads =~ "<urn:graphlaw:id:200>"
@@ -76,7 +76,7 @@ defmodule AshGraphLaw.TwoStageLakeTest do
       {:ok, ws2} = TwoStageLake.hydrate_slice([9, 5, 1], epoch: 3)
 
       assert ws1.sha256_digest == ws2.sha256_digest
-      assert ws1.blake3_digest == ws2.blake3_digest
+      assert ws1.sha512_digest == ws2.sha512_digest
       assert ws1.nquads == ws2.nquads
       assert ws1.receipt == ws2.receipt
     end
@@ -176,7 +176,7 @@ defmodule AshGraphLaw.TwoStageLakeTest do
       assert batch.admitted_count == 3
       assert batch.target_graph == "urn:qlever:lake:admitted:12"
       assert batch.working_set_sha256 == ws.sha256_digest
-      assert batch.working_set_blake3 == ws.blake3_digest
+      assert batch.working_set_sha512 == ws.sha512_digest
       assert batch.receipt.step == "two_stage_lake:flush"
       assert batch.receipt.parent == ws.receipt.child
       assert batch.receipt.lease_id == "lease-flush-12"
@@ -192,11 +192,11 @@ defmodule AshGraphLaw.TwoStageLakeTest do
       assert {:error, {:sha256_mismatch, _}} = TwoStageLake.emit_flush_batch(tampered_ws)
 
       {:ok, batch} = TwoStageLake.emit_flush_batch(ws)
-      tampered_batch = %{batch | blake3_digest: String.duplicate("0", 64)}
-      assert {:error, {:blake3_mismatch, _}} = TwoStageLake.verify_flush_batch(tampered_batch)
+      tampered_batch = %{batch | sha512_digest: "sha512:" <> String.duplicate("0", 128)}
+      assert {:error, {:sha512_mismatch, _}} = TwoStageLake.verify_flush_batch(tampered_batch)
     end
 
-    test "fails closed when working set receipt fields or blake3 seal are tampered with" do
+    test "fails closed when working set receipt fields or sha512 seal are tampered with" do
       {:ok, ws} =
         TwoStageLake.hydrate_slice([7, 8],
           epoch: 1,
@@ -207,16 +207,16 @@ defmodule AshGraphLaw.TwoStageLakeTest do
       tampered_lease = %{ws | receipt: %{ws.receipt | lease_id: "lease-forged"}}
       tampered_authority = %{ws | receipt: %{ws.receipt | authority: "admin:override"}}
       tampered_parent = %{ws | receipt: %{ws.receipt | parent: "stage2:forged@1:0000"}}
-      tampered_plan = %{ws | receipt: %{ws.receipt | plan_blake3: String.duplicate("a", 64)}}
-      tampered_blake3 = %{ws | blake3_digest: String.duplicate("f", 64)}
+      tampered_plan = %{ws | receipt: %{ws.receipt | plan_sha512: "sha512:" <> String.duplicate("a", 128)}}
+      tampered_sha512 = %{ws | sha512_digest: "sha512:" <> String.duplicate("f", 128)}
 
       for tampered <- [tampered_lease, tampered_authority, tampered_parent, tampered_plan] do
         assert {:error, {:sha256_mismatch, _}} = TwoStageLake.verify_working_set(tampered)
         assert {:error, {:sha256_mismatch, _}} = TwoStageLake.emit_flush_batch(tampered)
       end
 
-      assert {:error, {:blake3_mismatch, _}} = TwoStageLake.verify_working_set(tampered_blake3)
-      assert {:error, {:blake3_mismatch, _}} = TwoStageLake.emit_flush_batch(tampered_blake3)
+      assert {:error, {:sha512_mismatch, _}} = TwoStageLake.verify_working_set(tampered_sha512)
+      assert {:error, {:sha512_mismatch, _}} = TwoStageLake.emit_flush_batch(tampered_sha512)
     end
 
     test "fails closed when flush batch receipt fields or sha256 seal are tampered with" do

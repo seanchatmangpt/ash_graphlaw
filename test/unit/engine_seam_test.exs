@@ -64,7 +64,7 @@ defmodule AshGraphLaw.EngineSeamTest do
       System.delete_env("FMAM_POPCORN")
       Application.delete_env(:ash_graphlaw, :blake3_hasher)
 
-      assert "blake3:" <> _ = _pure_digest = CanonicalJSON.blake3(@term)
+      assert "sha512:" <> _ = _pure_digest = CanonicalJSON.blake3(@term)
 
       assert byte_size(Host.b3sum_digest("probe")) == 128
       assert Host.b3sum_digest("probe") == Host.sha512_digest("probe")
@@ -81,7 +81,7 @@ defmodule AshGraphLaw.EngineSeamTest do
     test "an injected hasher returning a non-hex digest raises instead of faking a digest" do
       Application.put_env(:ash_graphlaw, :blake3_hasher, fn _bytes -> "not-hex" end)
 
-      assert_raise ArgumentError, ~r/64 lowercase hex/, fn -> CanonicalJSON.blake3(@term) end
+      assert_raise ArgumentError, ~r/128 lowercase hex/, fn -> CanonicalJSON.blake3(@term) end
     end
   end
 

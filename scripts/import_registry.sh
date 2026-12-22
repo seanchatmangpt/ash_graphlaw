@@ -99,9 +99,9 @@ else:
     new += "# Vendored GraphLaw capability registry (generated; scripts/import_registry.sh)\n"
     new += "#################################################################\n\n" + block
 
-lit_re = re.compile(r'(glx:registryBlake3|glx:registrySha256)(\s+)"[^"]*"')
+lit_re = re.compile(r'(glx:registrySha512|glx:registryBlake3|glx:registrySha256)(\s+)"[^"]*"')
 if not lit_re.search(new):
-    raise SystemExit("REFUSED(ontology_missing glx:registryBlake3 or glx:registrySha256)")
+    raise SystemExit("REFUSED(ontology_missing glx:registrySha512, glx:registryBlake3, or glx:registrySha256)")
 # Keep whichever predicate the ontology already carries; never mint a second one.
 new = lit_re.sub(lambda mm: mm.group(1) + mm.group(2) + '"' + digest + '"', new, count=1)
 

@@ -284,8 +284,8 @@ defmodule AshGraphLaw.TwoStageLake do
         revision: revision,
         added: length(admitted_ids),
         lease_id: lease_id,
-        plan_blake3: plan_sha512,
-        subject_blake3: subject_sha512,
+        plan_sha512: plan_sha512,
+        subject_sha512: subject_sha512,
         extra: %{
           "slice_sha256" => slice_sha256,
           "rejected_count" => length(rejected_ids)
@@ -391,8 +391,8 @@ defmodule AshGraphLaw.TwoStageLake do
         revision: revision,
         added: length(ws.admitted_ids),
         lease_id: lease_id,
-        plan_blake3: plan_sha512,
-        subject_blake3: subject_sha512,
+        plan_sha512: plan_sha512,
+        subject_sha512: subject_sha512,
         extra: %{
           "working_set_sha256" => ws.sha256_digest,
           "working_set_sha512" => ws.sha512_digest

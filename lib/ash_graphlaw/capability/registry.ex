@@ -8,7 +8,7 @@ defmodule AshGraphLaw.Capability.Registry do
   The GraphLaw capability registry as compile-time literals.
 
   Generated from the registry `graphlaw.capability-registry/1` (GraphLaw `26.11.25`, ABI
-  `1`). `digest/0` is the registry's own `registry_blake3`; `surface_digest/0` is the
+  `1`). `digest/0` is the registry's own `registry_sha512`; `surface_digest/0` is the
   SHA-256 over the canonical surface document (ABI version, op names, dialect names) that a live
   engine's `capabilities` response can be compared against.
 
@@ -183,7 +183,7 @@ defmodule AshGraphLaw.Capability.Registry do
               default: nil
             },
             %{
-              name: "registry_blake3",
+              name: "registry_sha512",
               order: 9,
               type: "string",
               required: false,
@@ -193,7 +193,7 @@ defmodule AshGraphLaw.Capability.Registry do
               default: nil
             },
             %{
-              name: "surface_blake3",
+              name: "surface_sha512",
               order: 10,
               type: "string",
               required: false,
@@ -1795,11 +1795,11 @@ defmodule AshGraphLaw.Capability.Registry do
   @spec abi_version() :: pos_integer()
   def abi_version, do: @abi_version
 
-  @doc "The registry digest literal (`\"blake3:<hex>\"`), the registry's own `registry_blake3`."
+  @doc "The registry digest literal (`\"sha512:<hex>\"`), the registry's own `registry_sha512`."
   @spec digest() :: String.t()
   def digest, do: @digest
 
-  @doc "The surface digest literal (`\"blake3:<hex>\"`) over ABI version, op names and dialect names."
+  @doc "The surface digest literal (`\"sha512:<hex>\"`) over ABI version, op names and dialect names."
   @spec surface_digest() :: String.t()
   def surface_digest, do: @surface_digest
 
