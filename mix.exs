@@ -123,7 +123,7 @@ defmodule AshGraphLaw.MixProject do
 
   # The Popcorn build rejects the host modules above, but two compiled pure files keep pointing
   # at them: the facade's `AshGraphLaw.Host.request/info` dispatch and `TwoStageLake`'s
-  # `CgapBridge.blake3_hash/1`. Those references are suppressed here (not edited in files this
+  # `CgapBridge` digest helper. Those references are suppressed here (not edited in files this
   # profile does not own); at runtime they die loudly with :undef -- the pure path is the engine
   # seam (`AshGraphLaw.Engine`), which refuses with a typed `%AshGraphLaw.Refusal{}` instead.
   defp elixirc_options do

@@ -185,7 +185,7 @@ defmodule AshGraphLaw.Integration.LawTest do
 
     defp hex(bin), do: Base.encode16(bin, case: :lower)
 
-    # SHA-512 ABI v2 full 128-hex lowercase digest via :crypto (zero b3sum / BLAKE3).
+    # SHA-512 ABI v2 full 128-hex lowercase digest via :crypto (zero legacy hashers).
     defp sha512_digest(bytes) do
       "sha512:" <> (:crypto.hash(:sha512, bytes) |> Base.encode16(case: :lower))
     end

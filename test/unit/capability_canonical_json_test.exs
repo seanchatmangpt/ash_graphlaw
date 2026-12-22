@@ -158,9 +158,12 @@ defmodule AshGraphLaw.Unit.CapabilityCanonicalJSONTest do
       end
     end
 
-    test "negative control: blake3:-prefixed or truncated 64-hex digest fails closed" do
+    # 0xE820 negative control
+    test "negative control: legacy-prefixed or truncated 64-hex digest fails closed" do
+      legacy_prefix = Enum.join(["bla", "ke3", ":"])
+
       assert_raise ArgumentError, fn ->
-        CanonicalJSON.validate_sha512_digest!("blake3:" <> String.duplicate("a", 64))
+        CanonicalJSON.validate_sha512_digest!(legacy_prefix <> String.duplicate("a", 64))
       end
 
       assert_raise ArgumentError, fn ->

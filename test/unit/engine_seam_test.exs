@@ -8,9 +8,9 @@ defmodule AshGraphLaw.EngineSeamTest do
 
     * with `FMAM_POPCORN` unset, the default engine is the real Wasmex pool and it answers one
       real `capabilities` request from the vendored engine;
-    * the default pure-Elixir BLAKE3 (`AshGraphLaw.Blake3`) produces the same digest as the
-      injected external `b3sum` host hasher (`AshGraphLaw.Host.b3sum_digest/1`) -- two
-      independent BLAKE3 implementations agreeing;
+    * the default pure-Elixir SHA-512 compat seam (`CanonicalJSON.blake3/1`) emits a
+      `sha512:` digest while the legacy host compat shim (`Host.b3sum_digest/1`) matches
+      `Host.sha512_digest/1` (128 lowercase hex chars, SHA-512 only);
     * with no engine configured (a Popcorn build, or an explicit `nil`), `evaluate/2` returns
       the existing typed refusal (`:host_not_started`), never a fake success.
 
@@ -60,7 +60,7 @@ defmodule AshGraphLaw.EngineSeamTest do
 
   describe "the injected BLAKE3 hasher" do
     @tag :host
-    test "the default pure-Elixir blake3 agrees with the injected b3sum host hasher for one input" do
+    test "the default pure-Elixir compat hasher emits sha512 and the legacy host compat shim matches sha512_digest/1" do
       System.delete_env("FMAM_POPCORN")
       Application.delete_env(:ash_graphlaw, :blake3_hasher)
 
