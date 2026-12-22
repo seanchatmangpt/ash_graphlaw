@@ -102,21 +102,16 @@ defmodule AshGraphLaw.CgapBridgeTest do
     end
   end
 
-  describe "cgap-blake3" do
-    test "matches official BLAKE3 test vectors for single-chunk and multi-chunk inputs" do
-      assert Base.encode16(CgapBridge.blake3_hash(""), case: :lower) ==
-               "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"
+  describe "sha512_digest (ABI v2)" do
+    test "computes full 128-hex lowercase sha512: digests for empty, short, and multi-chunk inputs" do
+      for input <- ["", "abc", for(i <- 0..2047, into: <<>>, do: <<rem(i, 251)>>)] do
+        digest = CgapBridge.sha512_digest(input)
+        expected = "sha512:" <> Base.encode16(:crypto.hash(:sha512, input), case: :lower)
 
-      assert Base.encode16(CgapBridge.blake3_hash("abc"), case: :lower) ==
-               "6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85"
-
-      # Official BLAKE3 test vector for 2048 bytes of (i mod 251)
-      input_2048 = for i <- 0..2047, into: <<>>, do: <<rem(i, 251)>>
-
-      assert Base.encode16(CgapBridge.blake3_hash(input_2048), case: :lower) ==
-               "e776b6028c7cd22a4d0ba182a8bf62205d2ef576467e838ed6f2529b85fba24a"
-
-      assert byte_size(CgapBridge.blake3_hash(input_2048)) == 32
+        assert digest == expected
+        assert String.starts_with?(digest, "sha512:")
+        assert byte_size(digest) == 135
+      end
     end
 
     test "enforces 16 MiB GPU crossover and 4..=64 chunk small-batch eligibility" do
@@ -229,8 +224,8 @@ defmodule AshGraphLaw.CgapBridgeTest do
   describe "cgap-bont (.oabi v1 pack container)" do
     test "round-trips 64 B header + N * 48 B records" do
       records = [
-        %{slot: 100, class: 0, enum: 1, lex: CgapBridge.blake3_hash("slot_100")},
-        %{slot: 200, class: 2, enum: 0, lex: CgapBridge.blake3_hash("slot_200")}
+        %{slot: 100, class: 0, enum: 1, lex: binary_part(:crypto.hash(:sha512, "slot_100"), 0, 32)},
+        %{slot: 200, class: 2, enum: 0, lex: binary_part(:crypto.hash(:sha512, "slot_200"), 0, 32)}
       ]
 
       pack = CgapBridge.encode_oabi_pack(%{class_count: 3, enum_count: 2}, records)
