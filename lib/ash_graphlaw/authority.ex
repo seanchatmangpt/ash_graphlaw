@@ -110,7 +110,9 @@ defmodule AshGraphLaw.Authority do
   @spec claim(term()) :: claim()
   def claim(lease) do
     with %{} = signed <- signed_lease(lease),
-         %{} = body <- get(signed, "lease"),
+         body = get(signed, "lease"),
+         true <- plain_map?(body),
+         true <- plain_map?(get(signed, "attestation")),
          ceiling when is_map_key(@ceiling_rank, ceiling) <- ceiling_of(get(body, "ceiling")) do
       %{ceiling: ceiling, signed_lease: signed}
     else
@@ -289,23 +291,32 @@ defmodule AshGraphLaw.Authority do
 
   defp fetch_signed(container) do
     case Map.get(container, :signed_lease) do
-      %{} = signed -> signed
+      signed when is_map(signed) and not is_struct(signed) -> signed
       _ -> nil
     end
   end
+
+  defp plain_map?(value), do: is_map(value) and not is_struct(value)
 
   defp ceiling_of(value) when is_binary(value), do: Map.get(@ceiling_names, value)
   defp ceiling_of(value) when is_atom(value) and not is_nil(value), do: ceiling_of(Atom.to_string(value))
   defp ceiling_of(_value), do: nil
 
-  # String or atom keys.
-  defp get(map, key) when is_map(map) do
-    case Map.fetch(map, key) do
-      {:ok, value} -> value
-      :error -> Map.get(map, String.to_existing_atom(key))
+  # String or atom keys; refuse ambiguous maps that define both.
+  defp get(map, key) when is_map(map) and not is_struct(map) do
+    atom_key =
+      try do
+        String.to_existing_atom(key)
+      rescue
+        ArgumentError -> nil
+      end
+
+    case {Map.fetch(map, key), atom_key && Map.fetch(map, atom_key)} do
+      {{:ok, value}, :error} -> value
+      {{:ok, value}, nil} -> value
+      {:error, {:ok, value}} -> value
+      _ -> nil
     end
-  rescue
-    ArgumentError -> nil
   end
 
   defp get(_other, _key), do: nil

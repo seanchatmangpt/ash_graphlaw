@@ -76,9 +76,13 @@ defmodule AshGraphLaw.StandingTest do
       end
     end
 
-    test "for every one of the 35 codes, standing follows the class rule and is never ALIVE" do
-      for code <- Refusal.codes() do
+    test "for every one of the 40 codes, standing follows the class rule and is never ALIVE" do
+      codes = Refusal.codes()
+      assert length(codes) == 40
+
+      for code <- codes do
         refusal = Refusal.new(code, "m")
+        standing = Standing.of({:error, refusal})
 
         expected =
           case refusal.class do
@@ -87,8 +91,9 @@ defmodule AshGraphLaw.StandingTest do
             _ -> :UNKNOWN
           end
 
-        assert Standing.of({:error, refusal}) == expected, inspect(code)
-        assert Standing.valid?(expected)
+        assert standing == expected, inspect(code)
+        refute standing == :ALIVE, inspect(code)
+        assert Standing.valid?(standing)
       end
     end
   end

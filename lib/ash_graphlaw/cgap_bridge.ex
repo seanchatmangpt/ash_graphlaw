@@ -11,7 +11,7 @@ defmodule AshGraphLaw.CgapBridge do
 
     * `pccf-verifier-wasm` — 736-byte PCCf hot-path envelope (64 B LE header +
       672 B Bulletproof) with stable `PCCF-R01` refusal on length mismatch.
-    * `cgap-blake3` — BLAKE3-256 reference hash, IV/domain constants, and
+    * `sha512_digest/1` — ABI v2 full 128-hex lowercase `sha512:` digest, and
       `16 MiB` GPU crossover / small-batch SIMD dispatch predicates.
     * `cgap-gate` — 128-byte `CgapFrameHeader` + embedded 80-byte
       `P28LicenseAttestation` penstock ingress verifier and A19 `CgapStatus`
@@ -188,17 +188,17 @@ defmodule AshGraphLaw.CgapBridge do
   def encode_pccf_envelope(_invalid), do: {:error, :invalid_pccf_fields}
 
   # ---------------------------------------------------------------------------
-  # 2. cgap-blake3 (BLAKE3-256 + dispatch boundary)
+  # 2. ABI v2 SHA-512 digest + dispatch boundary
   # ---------------------------------------------------------------------------
 
   @blake3_chunk_len 1024
   @blake3_gpu_crossover_bytes 16 * 1024 * 1024
 
-  @doc "BLAKE3 GPU dispatch crossover threshold in bytes (16 MiB)."
+  @doc "GPU dispatch crossover threshold in bytes (16 MiB)."
   @spec blake3_gpu_crossover_bytes() :: pos_integer()
   def blake3_gpu_crossover_bytes, do: @blake3_gpu_crossover_bytes
 
-  @doc "Returns `true` when `payload_len >= 16 MiB` (cgap-blake3 GPU crossover)."
+  @doc "Returns `true` when `payload_len >= 16 MiB` (GPU crossover threshold)."
   @spec should_dispatch_gpu?(non_neg_integer()) :: boolean()
   def should_dispatch_gpu?(payload_len) when is_integer(payload_len) and payload_len >= 0 do
     payload_len >= @blake3_gpu_crossover_bytes

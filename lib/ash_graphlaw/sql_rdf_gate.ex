@@ -22,7 +22,7 @@ defmodule AshGraphLaw.SqlRdfGate do
   @code "SQLRDF-17"
   @required_schema "sql-ast.ttl"
   @local_digest_algorithm "sha256"
-  @raw_sql_regex ~r/\b(SELECT|INSERT|UPDATE|DELETE|DROP|WITH)\b/i
+  @raw_sql_regex ~r/(?:\b|\/\*!\d*)(SELECT|INSERT|UPDATE|DELETE|DROP|WITH)\b/i
 
   @type refusal :: %{
           required(:standing) => String.t(),
@@ -73,7 +73,7 @@ defmodule AshGraphLaw.SqlRdfGate do
     end
   end
 
-  def admit(input, opts) when is_map(input) do
+  def admit(input, opts) when is_map(input) and not is_struct(input) do
     cond do
       has_raw_sql_field?(input) ->
         refuse("raw SQL field is structurally refused by #{@code}")
@@ -131,7 +131,8 @@ defmodule AshGraphLaw.SqlRdfGate do
   Verifies that a sealed query map's digest matches its query payload.
   """
   @spec verify_seal(sealed_query()) :: :ok | {:error, refusal()}
-  def verify_seal(%{query: query, digest: digest}) when is_map(query) and is_binary(digest) do
+  def verify_seal(%{query: query, digest: digest})
+      when is_map(query) and not is_struct(query) and is_binary(digest) do
     if seal(query) == digest do
       :ok
     else
@@ -153,14 +154,22 @@ defmodule AshGraphLaw.SqlRdfGate do
      }}
   end
 
+  defp has_raw_sql_field?(map) when is_struct(map) do
+    map |> Map.from_struct() |> has_raw_sql_field?()
+  end
+
   defp has_raw_sql_field?(map) when is_map(map) do
     Enum.any?(map, fn {key, val} ->
-      (key in ["sql", :sql] and is_binary(val)) or has_raw_sql_field?(val)
+      (sql_key?(key) and is_binary(val)) or has_raw_sql_field?(val)
     end)
   end
 
   defp has_raw_sql_field?(list) when is_list(list) do
     Enum.any?(list, &has_raw_sql_field?/1)
+  end
+
+  defp has_raw_sql_field?(tuple) when is_tuple(tuple) do
+    tuple |> Tuple.to_list() |> has_raw_sql_field?()
   end
 
   defp has_raw_sql_field?(val) when is_binary(val) do
@@ -169,16 +178,17 @@ defmodule AshGraphLaw.SqlRdfGate do
 
   defp has_raw_sql_field?(_other), do: false
 
-  defp valid_schema?(map) do
-    schema =
-      Map.get(map, :schema) ||
-        Map.get(map, "schema") ||
-        Map.get(map, :format) ||
-        Map.get(map, "format") ||
-        Map.get(map, :ast_format) ||
-        Map.get(map, "ast_format")
+  defp sql_key?(key) when is_binary(key), do: key |> String.trim() |> String.downcase() == "sql"
+  defp sql_key?(key) when is_atom(key), do: key |> Atom.to_string() |> sql_key?()
+  defp sql_key?(_other), do: false
 
-    schema == @required_schema
+  defp valid_schema?(map) do
+    schemas =
+      for key <- [:schema, "schema", :format, "format", :ast_format, "ast_format"],
+          Map.has_key?(map, key),
+          do: Map.get(map, key)
+
+    schemas != [] and Enum.all?(schemas, &(&1 == @required_schema))
   end
 
   defp has_ast_payload?(map) do
@@ -187,7 +197,7 @@ defmodule AshGraphLaw.SqlRdfGate do
     nodes = Map.get(map, :nodes) || Map.get(map, "nodes")
 
     (is_list(triples) and triples != []) or
-      (is_map(ast) and map_size(ast) > 0) or
+      (is_map(ast) and not is_struct(ast) and map_size(ast) > 0) or
       (is_list(nodes) and nodes != [])
   end
 

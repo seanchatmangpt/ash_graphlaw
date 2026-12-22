@@ -184,9 +184,9 @@ defmodule AshGraphLaw.Lifecycle do
   end
 
   defp policy(opts) do
-    case Keyword.get(opts, :lease) do
-      nil -> []
-      lease -> [lease: lease]
+    case Keyword.fetch(opts, :lease) do
+      {:ok, lease} -> [lease: lease]
+      :error -> []
     end
   end
 
