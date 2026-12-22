@@ -38,8 +38,8 @@ defmodule AshGraphLaw.Capability.CanonicalJSON do
 
   @doc """
   Validates that `digest` is a full 128-char lowercase hex `sha512:` digest.
-  Fails closed (raises `ArgumentError`) on `blake3:` prefixes, truncated 64-hex digests, or any
-  non-canonical form.
+  Fails closed (raises `ArgumentError`) on disallowed non-sha512 prefixes, truncated 64-hex
+  digests, or any non-canonical form.
   """
   @spec validate_sha512_digest!(term()) :: String.t()
   def validate_sha512_digest!("sha512:" <> hex = digest) when byte_size(hex) == 128 do
