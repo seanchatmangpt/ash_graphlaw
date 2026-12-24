@@ -131,8 +131,8 @@ defmodule AshGraphLaw.SqlRdfGateTest do
     end
   end
 
-  describe "SQLRDF-17 structured sql-ast.ttl admission and SHA-256 sealing" do
-    test "admits structured sql-ast.ttl RDF AST query map and seals with SHA-256 digest" do
+  describe "SQLRDF-17 structured sql-ast.ttl admission and SHA-512 sealing" do
+    test "admits structured sql-ast.ttl RDF AST query map and seals with SHA-512 digest" do
       query = %{
         "schema" => "sql-ast.ttl",
         "triples" => [
@@ -147,18 +147,18 @@ defmodule AshGraphLaw.SqlRdfGateTest do
       assert sealed.code == "SQLRDF-17"
       assert sealed.schema == "sql-ast.ttl"
       assert sealed.query == query
-      assert String.starts_with?(sealed.digest, "sha256:")
-      assert byte_size(sealed.sha256) == 64
-      assert sealed.digest == "sha256:#{sealed.sha256}"
+      assert String.starts_with?(sealed.digest, "sha512:")
+      assert byte_size(sealed.sha512) == 128
+      assert sealed.digest == "sha512:#{sealed.sha512}"
       assert sealed.route == :local
       assert sealed.receipt.engine == :local
-      assert sealed.receipt.algorithm == "sha256"
-      assert sealed.receipt.digest == "sha256:#{sealed.sha256}"
+      assert sealed.receipt.algorithm == "sha512"
+      assert sealed.receipt.digest == "sha512:#{sealed.sha512}"
       assert sealed.receipt.digest == sealed.digest
       assert :ok == SqlRdfGate.verify_seal(sealed)
     end
 
-    test "produces identical SHA-256 digest regardless of map key order" do
+    test "produces identical SHA-512 digest regardless of map key order" do
       q1 = %{
         schema: "sql-ast.ttl",
         ast: %{b: 2, a: 1}
@@ -194,8 +194,8 @@ defmodule AshGraphLaw.SqlRdfGateTest do
 
       assert {:ok, sealed} = SqlRdfGate.admit(query)
 
-      tampered_digest = %{sealed | digest: "sha256:" <> String.duplicate("0", 64)}
-      wrong_prefix_digest = %{sealed | digest: "md5:" <> sealed.sha256}
+      tampered_digest = %{sealed | digest: "sha512:" <> String.duplicate("0", 128)}
+      wrong_prefix_digest = %{sealed | digest: "md5:" <> sealed.sha512}
       missing_digest = Map.delete(sealed, :digest)
       missing_query = Map.delete(sealed, :query)
 

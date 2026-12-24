@@ -1,0 +1,299 @@
+{
+  "repo": "ash_graphlaw",
+  "path": "/Users/sac/ash_graphlaw",
+  "head": "39e2571798340f325e803e9c400dc7f81b603c19",
+  "standing": "UNKNOWN",
+  "stack": {
+    "language": "Elixir",
+    "elixir_requirement": "~> 1.17",
+    "ci_toolchain": "Elixir 1.20.3-otp-28, Erlang 28.3",
+    "framework": "Ash Framework (~> 3.33 and >= 3.33.11), Spark (~> 2.7)",
+    "package_version": "26.12.1",
+    "runtime_host": "Wasmex (>= 0.15.1 and < 0.19.0) + WASI (wasi_snapshot_preview1)",
+    "engine_pin": {
+      "name": "GraphLaw",
+      "release": "v26.11.25",
+      "abi_version": 1,
+      "artifact": "graphlaw.wasm",
+      "sha256": "9aebf9f3c99207af9cb3294aa211d68a26d95fd9f0c569a257bec80f147037b3",
+      "manifest_path": "priv/graphlaw/MANIFEST.json",
+      "capability_registry_schema": "graphlaw.capability-registry/1",
+      "capability_op_count": 14,
+      "off_table_ops": [
+        "duckdb"
+      ]
+    },
+    "pure_profile": "FMAM_POPCORN=1 (pure-Elixir subset via AshGraphLaw.Engine seam; no Wasmex, File, or System.cmd host modules)",
+    "optional_deps": [
+      "reactor (~> 1.0)",
+      "igniter (>= 0.6.29 and < 1.0.0-0)"
+    ],
+    "license": "MIT"
+  },
+  "signals": [
+    {
+      "id": "GL-SIG-001",
+      "title": "Digest-pinned WASM supply chain and closed WASI import allowlist",
+      "category": "supply_chain_and_sandbox",
+      "buyer_pain": "Unpinned WebAssembly artifacts, unexpected host imports, or environment/config overrides swapping a policy engine binary at runtime.",
+      "enforcement_mechanism": "AshGraphLaw.EngineLoad.admit/2 checks the SHA-256 digest pin before invoking Wasmtime compilation, compiles the module, verifies every import against the closed 28-function wasi_snapshot_preview1 allowlist in priv/graphlaw/MANIFEST.json (refusing all engines if the allowlist is unavailable), and checks required exports (gl_alloc, gl_call, gl_free, memory). AshGraphLaw.WasmConfig keeps GRAPHLAW_WASM_PATH and app-config paths pinned. AshGraphLaw.Host passes empty WasiOptions with no preopens, args, env, or pipes.",
+      "refusal_codes": [
+        "wasm_digest_mismatch",
+        "wasm_import_surface_mismatch",
+        "wasm_missing_export",
+        "wasm_invalid",
+        "wasm_not_vendored",
+        "wasm_unreadable"
+      ],
+      "standing": "UNKNOWN",
+      "evidence_path": "lib/ash_graphlaw/engine_load.ex",
+      "supporting_paths": [
+        "lib/ash_graphlaw/wasm_config.ex",
+        "priv/graphlaw/MANIFEST.json",
+        "test/unit/engine_load_test.exs",
+        "test/negative/engine_load_negative_test.exs"
+      ],
+      "limits": "Callers explicitly passing opts[:expected_sha256] = :unpinned or a non-vendored opts[:wasm_path] opt out of the digest pin in code. Engine verification against HEAD 39e2571 was not executed in this review."
+    },
+    {
+      "id": "GL-SIG-002",
+      "title": "Fail-closed signed-lease authority boundary",
+      "category": "authority_boundary",
+      "buyer_pain": "Callers or agent workflows passing bare ceiling atoms, unsigned lease maps, wrong context keys, or caller-supplied clocks/trust anchors to elevate privileges on Ash actions.",
+      "enforcement_mechanism": "AshGraphLaw.Authority enforces total ceiling ordering (:observe < :select < :construct) across Change.Admit, Validation.Admissible, and Preparation.Admit. Only a :signed_lease map container claims above :observe; bare atoms, unsigned maps, and unexpected keys collapse to :observe and fail with :ceiling_unmet before the engine is called. engine_opts/3 takes trusted_keys and max_skew_secs solely from the resource runtime DSL and never forwards caller now_unix, lease, or unverified_lease. Signature, signer, and expiry verification execute in graphlaw.wasm.",
+      "refusal_codes": [
+        "ceiling_unmet",
+        "lease_refused",
+        "invalid_trusted_key",
+        "capability_not_declared"
+      ],
+      "standing": "UNKNOWN",
+      "evidence_path": "lib/ash_graphlaw/authority.ex",
+      "supporting_paths": [
+        "lib/ash_graphlaw/change/admit.ex",
+        "lib/ash_graphlaw/validation/admissible.ex",
+        "test/adversarial/lease_ceiling_test.exs",
+        "test/adversarial/forged_lease_engine_test.exs",
+        "test/adversarial/authority_boundary_test.exs"
+      ],
+      "limits": "ash_graphlaw never mints, signs, rotates, or revokes leases. Elixir checks only the claimed ceiling before calling the engine; cryptographic verification depends on the pinned graphlaw.wasm runtime."
+    },
+    {
+      "id": "GL-SIG-003",
+      "title": "Closed 40-code typed refusal vocabulary and digest-bound evidence",
+      "category": "audit_and_refusal_integrity",
+      "buyer_pain": "Opaque runtime errors, dropped unknown engine failure fields, or unreplayable allow outcomes during incident review and compliance audits.",
+      "enforcement_mechanism": "AshGraphLaw.Refusal enforces a closed ontology-generated table of 40 codes across 6 classes (:blocked_resource: 11, :refused_admission: 4, :refused_authority: 4, :refused_identity: 4, :refused_structure: 15, :unsupported: 2) and 6 broken_term values. Unknown engine variants map to :engine_unclassified while retaining the full payload in :raw. AshGraphLaw.Evidence binds admissions to canonical sorted-key JSON SHA-256 digests, input_digest, wasm_sha256, graphlaw_release, lease identity, and optional projection origin. AshGraphLaw.Standing.of/1 maps admissions to :PARTIAL_ALIVE and never returns :ALIVE from admission or refusal.",
+      "refusal_codes": [
+        "not_admitted",
+        "plan_refused",
+        "receipt_required",
+        "policy_refused",
+        "engine_refused",
+        "engine_unclassified",
+        "capability_response_undecodable"
+      ],
+      "standing": "UNKNOWN",
+      "evidence_path": "lib/ash_graphlaw/refusal.ex",
+      "supporting_paths": [
+        "lib/ash_graphlaw/evidence.ex",
+        "lib/ash_graphlaw/standing.ex",
+        "test/negative/refusal_negative_test.exs",
+        "test/negative/refusal_capability_codes_test.exs",
+        "test/unit/standing_test.exs"
+      ],
+      "limits": "Evidence is stored in changeset context (:graphlaw), not persisted to a database by this library. Note that test/unit/standing_test.exs currently has unstaged local edits updating its count assertion from 35 to 40 codes."
+    },
+    {
+      "id": "GL-SIG-004",
+      "title": "Resource bounds, UTF-8 pre-gate, and crash-isolated WASM host pool",
+      "category": "runtime_isolation_and_dos_bounds",
+      "buyer_pain": "Oversized requests, malformed UTF-8, runaway execution, linear-memory growth, traps, or traffic bursts crashing BEAM callers or poisoning pooled workers.",
+      "enforcement_mechanism": "AshGraphLaw.ABI refuses requests over 16 MiB (:resource_limit) and invalid UTF-8 (:invalid_encoding, without echoing offending input) before allocating engine memory. AshGraphLaw.WasmConfig applies default bounds (timeout_ms: 5_000, fuel_per_ms: 1_000_000, memory_limit_bytes: 268_435_456, recycle_bytes: 134_217_728, max_response_bytes: 33_554_432, max_queue: 64, table_elements: 100_000, instances: 10, tables: 10, memories: 4). AshGraphLaw.Host serializes each ABI transaction, sheds :saturated at caller and dequeue checks, checks response size before copying out, replies before recycling on trap/exit/timeout/fuel/ABI failure, and retries failed loads with capped backoff. AshGraphLaw.Pool excludes unavailable hosts from :members routing.",
+      "refusal_codes": [
+        "resource_limit",
+        "invalid_encoding",
+        "invalid_json",
+        "malformed_response",
+        "fuel_exhausted",
+        "call_timeout",
+        "call_trapped",
+        "call_exited",
+        "abi_failure",
+        "saturated",
+        "host_not_started"
+      ],
+      "standing": "UNKNOWN",
+      "evidence_path": "lib/ash_graphlaw/host.ex",
+      "supporting_paths": [
+        "lib/ash_graphlaw/abi.ex",
+        "lib/ash_graphlaw/pool.ex",
+        "lib/ash_graphlaw/wasm_config.ex",
+        "test/adversarial/memory_bomb_test.exs",
+        "test/adversarial/hostile_encoding_test.exs",
+        "test/integration/fuel_and_response_cap_test.exs",
+        "test/integration/store_limits_test.exs"
+      ],
+      "limits": "Pool routing and caller-side max_queue checks read mailbox length before enqueueing (best-effort under concurrent bursts); hard enforcement occurs at each Host dequeue and per-call deadline."
+    },
+    {
+      "id": "GL-SIG-005",
+      "title": "Sensitive-field redaction and deterministic N-Triples / canonical JSON digests",
+      "category": "data_minimization_and_determinism",
+      "buyer_pain": "Sensitive Ash attributes or action arguments leaking into policy-engine payloads, or nondeterministic map ordering breaking replay digests.",
+      "enforcement_mechanism": "AshGraphLaw.Projection.Default omits attributes and arguments marked sensitive?: true (redaction by omission), escapes control and non-ASCII code points with UCHAR escapes, and deduplicates and sorts N-Triples lines lexicographically. AshGraphLaw.Capability.CanonicalJSON produces sorted-key compact JSON and rejects floats. AshGraphLaw.Blake3 provides pure-Elixir BLAKE3-256 across host and Popcorn builds without shelling out to b3sum by default.",
+      "refusal_codes": [
+        "projection_failed"
+      ],
+      "standing": "UNKNOWN",
+      "evidence_path": "lib/ash_graphlaw/projection/default.ex",
+      "supporting_paths": [
+        "lib/ash_graphlaw/capability/canonical_json.ex",
+        "lib/ash_graphlaw/blake3.ex",
+        "test/negative/projection_negative_test.exs",
+        "test/unit/projection_default_test.exs",
+        "test/adversarial/replay_determinism_test.exs"
+      ],
+      "limits": "Custom AshGraphLaw.Projection implementations and law.data/2 callbacks are responsible for their own redaction. Legacy AshGraphLaw.Host.b3sum_digest/1 still shells out to external b3sum if called directly."
+    },
+    {
+      "id": "GL-SIG-006",
+      "title": "Compile-time DSL legality contract and 12-check capability parity court",
+      "category": "drift_and_schema_governance",
+      "buyer_pain": "Silent drift between the live WASM engine, vendored capability registry, typed Elixir modules, and resource DSL declarations, or vacuous admissions missing a law module.",
+      "enforcement_mechanism": "AshGraphLaw.Contract.validate/1 fails closed at compile time on duplicate admissions, payload steps missing a law module, law modules without steps/2, out-of-range runtime options, and trusted keys that are not 64-hex public keys. AshGraphLaw.Admissions and Authority.check_op/3 refuse undeclared ops when a resource declares any capability. AshGraphLaw.Parity runs 12 frozen checks (P1-P9, R1-R3) against a live Host, reporting drift as :capability_parity_drift.",
+      "refusal_codes": [
+        "capability_parity_drift",
+        "duplicate_admission",
+        "missing_law_module",
+        "invalid_runtime_option",
+        "unknown_admission",
+        "unknown_capability",
+        "invalid_capability_request",
+        "capability_not_declared"
+      ],
+      "standing": "UNKNOWN",
+      "evidence_path": "lib/ash_graphlaw/parity.ex",
+      "supporting_paths": [
+        "lib/ash_graphlaw/contract.ex",
+        "lib/ash_graphlaw/admissions.ex",
+        "lib/ash_graphlaw/capability/registry.ex",
+        "test/negative/contract_negative_test.exs",
+        "test/negative/parity_court_test.exs",
+        "test/negative/dsl_capability_negative_test.exs"
+      ],
+      "limits": "Resources that declare zero capability entities allow all 14 registry ops for backwards compatibility. Off-table op DuckDB is excluded from Registry.names/0 for digest stability."
+    },
+    {
+      "id": "GL-SIG-007",
+      "title": "SQLRDF-17 raw SQL refusal gate and dual-digest bounded lake slicing",
+      "category": "query_admission_and_data_lineage",
+      "buyer_pain": "Raw SQL strings bypassing structured query governance, fail-open local fallbacks when DuckDB WASM is unavailable, or unbounded lake-to-kernel slice hydration.",
+      "enforcement_mechanism": "AshGraphLaw.SqlRdfGate refuses raw SQL keywords (SELECT, INSERT, UPDATE, DELETE, DROP, WITH, including nested in maps or lists) and non-sql-ast.ttl maps with %{standing: \"REFUSED\", code: \"SQLRDF-17\"}, seals admitted AST maps with canonical SHA-256 digests, and refuses fail-open :local fallback when :route_duckdb or :duckdb_rows is requested without graphlaw.wasm. AshGraphLaw.TwoStageLake enforces max_slice_ids and max_slice_bytes ceilings, rejects vacuous projections, and seals working sets and flush batches with SHA-256 and pure-Elixir BLAKE3-256 receipts.",
+      "refusal_codes": [
+        "SQLRDF-17"
+      ],
+      "standing": "UNKNOWN",
+      "evidence_path": "lib/ash_graphlaw/sql_rdf_gate.ex",
+      "supporting_paths": [
+        "lib/ash_graphlaw/two_stage_lake.ex",
+        "lib/ash_graphlaw/capability/duckdb.ex",
+        "test/ash_graphlaw/sql_rdf_gate_test.exs",
+        "test/ash_graphlaw/two_stage_lake_test.exs",
+        "test/ash_graphlaw/capability/duckdb_test.exs"
+      ],
+      "limits": "SQLRDF-17 uses a map refusal envelope rather than the 40-code AshGraphLaw.Refusal struct. When :route_duckdb is false and :duckdb_rows is omitted, SqlRdfGate emits a :local SHA-256 receipt rather than routing through graphlaw.wasm. Raw SQL detection uses a keyword regex heuristic (\\b(SELECT|INSERT|UPDATE|DELETE|DROP|WITH)\\b/i)."
+    },
+    {
+      "id": "GL-SIG-008",
+      "title": "Contained mutation court targeting 16 admission-boundary guards",
+      "category": "guard_non_vacuity",
+      "buyer_pain": "Enforcement guards silently weakening or turning vacuous while normal unit tests remain green, or mutation runners executing arbitrary files or redefining live VM modules.",
+      "enforcement_mechanism": "AshGraphLaw.Mutation.Catalog tracks 16 append-only mutations (AGL-MUT-001 through AGL-MUT-016) covering Refusal.class_of/1, EngineLoad digest/import checks, Authority ceiling/claim guards, Change.Admit refusal propagation, Projection.Default sensitive-arg redaction, Standing.of/1, Contract validations, WasmConfig pin resolution, ABI UTF-8 refusal, and Parity list/digest courts. AshGraphLaw.Mutation.Runner admits files only inside test/ (no symlinks) and refuses any file defining a module loaded from outside test/ before compilation.",
+      "refusal_codes": [
+        "path_outside_test_root",
+        "module_conflict"
+      ],
+      "standing": "UNKNOWN",
+      "evidence_path": "lib/ash_graphlaw/mutation/catalog.ex",
+      "supporting_paths": [
+        "lib/ash_graphlaw/mutation/runner.ex",
+        "test/mutation/catalog_completeness_test.exs",
+        "test/mutation/runner_containment_test.exs",
+        "test/mutation/runner_redefinition_test.exs",
+        "test/mutation/mutation_engine_test.exs"
+      ],
+      "limits": "Untracked local report tmp/mutation-final/mutation_report.json covers 14 earlier mutants (not AGL-MUT-015/016) and excludes :wasm killers; no exact-SHA mutation run exists for HEAD 39e2571."
+    },
+    {
+      "id": "GL-SIG-009",
+      "title": "Fail-closed pure-Elixir Popcorn engine seam and capability telemetry spans",
+      "category": "portability_and_observability",
+      "buyer_pain": "Environments without Wasmex NIFs silently stubbing admissions as passing, or lacking structured timing/outcome/refusal telemetry across policy checks.",
+      "enforcement_mechanism": "Under FMAM_POPCORN=1, mix.exs excludes Wasmex, file-system, and shell-out modules so only pure Elixir compiles. AshGraphLaw.Engine routes requests to config :ash_graphlaw, :engine or returns typed :host_not_started when unconfigured (no fake pass). AshGraphLaw.Telemetry emits start, stop, and exception events for capability calls with outcome and refusal_code, plus admission, host call, and recycle events.",
+      "refusal_codes": [
+        "host_not_started"
+      ],
+      "standing": "UNKNOWN",
+      "evidence_path": "lib/ash_graphlaw/engine.ex",
+      "supporting_paths": [
+        "lib/ash_graphlaw/telemetry.ex",
+        "mix.exs",
+        "test/unit/engine_seam_test.exs",
+        "test/unit/telemetry_test.exs",
+        "test/ash/telemetry_test.exs"
+      ],
+      "limits": "Telemetry records observations only and does not persist audit logs or authorize actions. Under Popcorn, an embedding host must inject its own engine module implementing AshGraphLaw.Engine."
+    },
+    {
+      "id": "GL-SIG-010",
+      "title": "Non-atomic Ash bulk-update refusal and law-module failure containment",
+      "category": "ash_integration_boundary",
+      "buyer_pain": "Bulk atomic database updates bypassing per-record semantic checks, or exceptions inside user-supplied law modules bypassing typed refusal handling.",
+      "enforcement_mechanism": "AshGraphLaw.Change.Admit and AshGraphLaw.Validation.Admissible return {:not_atomic, \"GraphLaw admission requires a WASM call\"} from atomic/3, so Ash refuses bulk strategy: :atomic without mutating records while allowing per-record strategy: :stream. AshGraphLaw.Preparation.Admit applies the same gate to queries and action inputs. AshGraphLaw.Lifecycle routes capability lifecycle modules through Authority.check_op/3 and wraps refusals in AshGraphLaw.Error.Refused. law.data/2 and law.steps/2 failures convert to :law_module_failed.",
+      "refusal_codes": [
+        "law_module_failed",
+        "missing_law_module",
+        "projection_failed",
+        "unknown_admission"
+      ],
+      "standing": "UNKNOWN",
+      "evidence_path": "lib/ash_graphlaw/change/admit.ex",
+      "supporting_paths": [
+        "lib/ash_graphlaw/validation/admissible.ex",
+        "lib/ash_graphlaw/preparation/admit.ex",
+        "lib/ash_graphlaw/lifecycle.ex",
+        "test/ash/atomic_test.exs",
+        "test/ash/refusals_without_engine_test.exs"
+      ],
+      "limits": "Per-record WASM round trips add latency and prevent SQL-level atomic bulk updates. Reactor integration provides steps only, not global Reactor middleware."
+    }
+  ],
+  "known_limits": [
+    "No exact-SHA CI or local test/verify/parity/mutation receipt was produced at HEAD 39e2571798340f325e803e9c400dc7f81b603c19; repository standing is UNKNOWN rather than ALIVE.",
+    "Working tree is dirty: test/unit/standing_test.exs has unstaged edits (35 -> 40 refusal codes assertion) and docs/commercial-signal-brief.md is untracked.",
+    "No authority issuance: ash_graphlaw verifies caller-supplied signed leases via graphlaw.wasm and never mints, signs, rotates, or revokes keys or leases.",
+    "Observation only: admissions never execute consequences and AshGraphLaw.Standing.of/1 never assigns :ALIVE from an admission or refusal alone.",
+    "graphlaw.wasm is git-ignored and omitted from the Hex package; operators must fetch and verify it via mix ash_graphlaw.vendor and mix ash_graphlaw.verify.",
+    "Off-table DuckDB capability (lib/ash_graphlaw/capability/duckdb.ex) calls AshGraphLaw.call/2 outside the hashed 14-op Registry table; SQLRDF-17 returns a map envelope rather than an AshGraphLaw.Refusal struct.",
+    "Legacy AshGraphLaw.Host.b3sum_digest/1 still shells out to external b3sum (though CanonicalJSON.blake3/1 now defaults to pure-Elixir AshGraphLaw.Blake3). HANDWRITTEN.md records a pack-template SyntaxError defect in ash_graphlaw.install --target patched by scripts/ggen_sync.sh.",
+    "Several docs contain older version snapshots: README.md status table cites commit 494ae16, documentation/reference/claims_and_evidence.md reflects 26.11.10 / v26.9.28-29, docs/jira/v26.11.10/RECEIPTS.md is a pinned-window artifact for 26.11.10, and SECURITY.md lists latest 26.9.x.",
+    "Untracked local artifacts tmp/parity-evidence/parity_report.json (26.10.28) and tmp/mutation-final/mutation_report.json (14 of 16 mutants, :wasm excluded) do not bind to HEAD 39e2571 or engine v26.11.25.",
+    "No built-in receipt persistence store (evidence lives in changeset context), no atomic bulk-update support ({:not_atomic, ...}), and no Reactor middleware (steps only).",
+    "Pool routing and caller-side max_queue checks are best-effort under concurrent bursts before each Host enforces its dequeue max_queue bound.",
+    "Explicit opts[:expected_sha256] = :unpinned or a non-vendored opts[:wasm_path] opts out of digest pinning in code.",
+    "No non-BEAM SDKs, no SOC 2 / ISO / FIPS / CMVP certifications, no production latency/SLA benchmarks, and no customer-adoption metrics exist in this repository."
+  ],
+  "outbound_brief": {
+    "target_persona": "Platform, security, and compliance engineering leads operating Elixir / Ash Framework services (including Reactor and agent workflows) who need deterministic semantic admission gates before state-changing actions.",
+    "value_proposition": "Keep RDF, SHACL, SPARQL, N3, Datalog, and signed-lease checks inside a digest-pinned graphlaw.wasm module behind a fail-closed Ash extension that returns typed refusals and canonical evidence digests without reimplementing semantic standards in Elixir.",
+    "recommended_first_proof": "Vendor the pinned graphlaw.wasm release asset (v26.11.25, ABI 1), run mix ash_graphlaw.verify and mix ash_graphlaw.parity on an exact commit SHA, and wire one non-critical Ash update action through AshGraphLaw.Change.Admit with a test signer.",
+    "anti_hype_guardrails": [
+      "Do not claim the system prevents all breaches or replaces red teams, security audits, or forensics.",
+      "Do not represent admissions or green CI runs as ALIVE standing without an exact-SHA execution receipt.",
+      "Do not imply ash_graphlaw manages key custody, issues leases, or holds formal compliance certifications.",
+      "Distinguish verified code mechanisms inspected on disk from tests not executed on HEAD 39e2571."
+    ],
+    "cta": "Run the local verification ladder (mix ash_graphlaw.vendor --check, mix ash_graphlaw.verify, mix ash_graphlaw.parity, mix ci) on a pinned commit to produce an exact-SHA observation receipt before production pilot scoping."
+  }
+}

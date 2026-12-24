@@ -1,0 +1,33 @@
+[receipt_meta]
+task = "ash_graphlaw-glaw-abi-v2-upgrade"
+target_repo = "/Users/sac/ash_graphlaw"
+head_before = "9ca859f90e91e8ae3f6ecfb1d71e97f1f9e8fff8"
+timestamp_utc = "2026-12-24T06:00:00Z"
+crypto_mode = "SHA-512-CHAIN-PHASE0"
+ga_eligible = false
+pushed = false
+standing = "ALIVE_GLAW_CLI_MEMBRANE_UNVERIFIED_WASM_ABI"
+
+[added]
+digest_v2 = "lib/ash_graphlaw/digest_v2.ex"
+glaw_cli = "lib/ash_graphlaw/glaw_cli.ex"
+red_witness_suite = "test/glaw_cli_red_witness.exs"
+upgrade_plan_md = "docs/glaw_abi_v2_upgrade_plan.md"
+
+[modified]
+sql_rdf_gate = "lib/ash_graphlaw/sql_rdf_gate.ex (@local_digest_algorithm -> sha512, :crypto.hash(:sha512, ...))"
+
+[verification]
+toolchain = "OTP 29 + Elixir 1.20.4-otp-29 (env -i pinned)"
+glaw_binary = "/Users/sac/.local/bin/glaw"
+pos_passed = 6
+rw_passed = 6
+suite_exit_code = 0
+anti_cheat_scan = "not_run_on_full_ash_graphlaw"
+
+[honest_open_items]
+items = [
+  "priv/graphlaw/graphlaw.wasm remains pinned at v26.11.25 (ABI 1) until upstream release rebuild + ontology.ttl + scripts/ggen_sync.sh",
+  "ontology.ttl still carries legacy registrySha256 and abiVersion 1 pending ggen regeneration",
+  "deps/ and _build/ not fetched in /Users/sac/ash_graphlaw so full mix test has not run",
+]

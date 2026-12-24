@@ -8,20 +8,20 @@ defmodule AshGraphLaw.SqlRdfGate do
 
   Structurally refuses raw SQL strings (`SELECT`, `INSERT`, `UPDATE`, `DELETE`, `DROP`, `WITH`)
   with `{:error, %{standing: "REFUSED", code: "SQLRDF-17"}}` and admits only structured
-  `sql-ast.ttl` RDF AST query maps, sealing accepted queries with a deterministic SHA-256 digest
+  `sql-ast.ttl` RDF AST query maps, sealing accepted queries with a deterministic SHA-512 digest
   and receipt metadata.
 
   When `graphlaw.wasm` is available, admitted queries can route execution through
   `AshGraphLaw.Capability.DuckDB` (`AshGraphLaw.Capability.DuckDB.run/2`); otherwise the gate
-  records deterministic local SHA-256 receipt metadata (`algorithm: "sha256"`,
-  `digest: "sha256:<hex>"`), matching the exact `:crypto.hash(:sha256, ...)` bytes computed.
+  records deterministic local SHA-512 receipt metadata (`algorithm: "sha512"`,
+  `digest: "sha512:<hex>"`), matching the exact `:crypto.hash(:sha512, ...)` bytes computed.
   """
 
   alias AshGraphLaw.Capability.DuckDB
 
   @code "SQLRDF-17"
   @required_schema "sql-ast.ttl"
-  @local_digest_algorithm "sha256"
+  @local_digest_algorithm "sha512"
   @raw_sql_regex ~r/(?:\b|\/\*!\d*)(SELECT|INSERT|UPDATE|DELETE|DROP|WITH)\b/i
 
   @type refusal :: %{
@@ -45,14 +45,14 @@ defmodule AshGraphLaw.SqlRdfGate do
           code: String.t(),
           schema: String.t(),
           digest: String.t(),
-          sha256: String.t(),
+          sha512: String.t(),
           route: :graphlaw_wasm | :local,
           receipt: receipt_metadata(),
           query: map()
         }
 
   @doc """
-  Admits a structured `sql-ast.ttl` RDF AST query map and seals it with a deterministic SHA-256
+  Admits a structured `sql-ast.ttl` RDF AST query map and seals it with a deterministic SHA-512
   digest and receipt metadata.
 
   When `:route_duckdb` is enabled (or `:duckdb_rows` are provided), routes through
@@ -85,7 +85,7 @@ defmodule AshGraphLaw.SqlRdfGate do
         refuse("query map must include a non-empty RDF AST payload (ast, triples, or nodes)")
 
       true ->
-        hex = sha256_hex(input)
+        hex = sha512_hex(input)
 
         case build_receipt(input, hex, opts) do
           {:ok, engine, receipt} ->
@@ -94,8 +94,8 @@ defmodule AshGraphLaw.SqlRdfGate do
                standing: "ADMITTED",
                code: @code,
                schema: @required_schema,
-               digest: "sha256:#{hex}",
-               sha256: hex,
+               digest: "sha512:#{hex}",
+               sha512: hex,
                route: engine,
                receipt: receipt,
                query: input
@@ -120,11 +120,11 @@ defmodule AshGraphLaw.SqlRdfGate do
   def raw_sql?(_other), do: false
 
   @doc """
-  Computes a deterministic `"sha256:<hex>"` digest for a structured RDF AST query map.
+  Computes a deterministic `"sha512:<hex>"` digest for a structured RDF AST query map.
   """
   @spec seal(map()) :: String.t()
   def seal(query) when is_map(query) do
-    "sha256:#{sha256_hex(query)}"
+    "sha512:#{sha512_hex(query)}"
   end
 
   @doc """
@@ -201,11 +201,11 @@ defmodule AshGraphLaw.SqlRdfGate do
       (is_list(nodes) and nodes != [])
   end
 
-  defp sha256_hex(term) do
+  defp sha512_hex(term) do
     term
     |> canonicalize()
     |> Jason.encode!()
-    |> then(&:crypto.hash(:sha256, &1))
+    |> then(&:crypto.hash(:sha512, &1))
     |> Base.encode16(case: :lower)
   end
 

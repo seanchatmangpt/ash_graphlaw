@@ -1,0 +1,353 @@
+[
+  {
+    "exact_gaps": [],
+    "files_inspected": [
+      "/Users/sac/glaw/README.md",
+      "/Users/sac/glaw/src/main.rs"
+    ],
+    "lane": "01-glaw-command-matrix",
+    "status": "aligned",
+    "upgrade_actions": [
+      "Upgrade ash_graphlaw ABI bindings to match glaw v26.12.18 (39 ops, 15 commands)",
+      "Enforce ni:///sha-512; 100-char canonical digest scheme across all ash_graphlaw schemas and contracts",
+      "Purge all legacy blake3 hashes and references from ash_graphlaw code, tests, and manifests",
+      "Align JSON output envelopes and exit codes (0 on success, 1 on refusal/error, 2 on argument error) with glaw CLI standards"
+    ]
+  },
+  {
+    "exact_gaps": [
+      "None (all requirements verified from /Users/sac/glaw/src/main.rs and Cargo.toml)"
+    ],
+    "files_inspected": [
+      "/Users/sac/glaw/Cargo.toml",
+      "/Users/sac/glaw/src/main.rs"
+    ],
+    "lane": "02-glaw-crypto-profile",
+    "status": "aligned",
+    "upgrade_actions": [
+      "Enforce ni:///sha-512; canonical URI format across all ash_graphlaw components",
+      "Implement fail-closed 0xE820 crypto hygiene check refusing any blake3: occurrence",
+      "Ensure ABI v2 compliance with sha512 digests, 39 operations, and 15 commands matching authoritative glaw reference"
+    ]
+  },
+  {
+    "exact_gaps": [
+      "/Users/sac/ash_graphlaw/priv/graphlaw/capability-registry.json is at abi_version: 1 and graphlaw_version: '26.11.25' with 14 ops, lagging behind authoritative /Users/sac/graphlaw/registry/capability-registry.json which has 39 ops and graphlaw_version: '26.12.18'.",
+      "Missing 25 ops in ash_graphlaw: carrier_project, carrier_decode, columnar_project, columnar_read, describe, dataset_statistics, sssom_parse, sssom_serialize, imports_closure, iri, datalog_evidence, datalog_check, datalog_strata, n3_prove, n3_check, entail_report, reason_check, entail_explain, shapes_lint, shapes_profile, shapes_rules, shapes_compile, shapes_emit, shapes_import, sparql_update."
+    ],
+    "files_inspected": [
+      "/Users/sac/graphlaw/registry/capability-registry.json",
+      "/Users/sac/ash_graphlaw/priv/graphlaw/capability-registry.json",
+      "/Users/sac/graphlaw/registry/mcp-manifest.json"
+    ],
+    "lane": "03-glaw-registry-39-ops",
+    "status": "aligned",
+    "upgrade_actions": [
+      "1. Sync /Users/sac/ash_graphlaw/priv/graphlaw/capability-registry.json from authoritative /Users/sac/graphlaw/registry/capability-registry.json to upgrade to 39 ops and graphlaw_version '26.12.18' (ABI v2 / ni:///sha-512; / zero legacy hashes).",
+      "2. Update AshGraphlaw Elixir bindings / ggen manifests in ash_graphlaw to support the 25 newly added operations and ensure complete schema conformance."
+    ]
+  },
+  {
+    "exact_gaps": [
+      "AshGraphLaw ontology.ttl currently specifies abiVersion 1 instead of 2",
+      "registrySha256 uses legacy blake3 hash format instead of ni:///sha-512; URI",
+      "Op bindings in ontology.ttl need updating to 39 ops and 15 commands for ABI v2 conformance"
+    ],
+    "files_inspected": [
+      "/Users/sac/ash_graphlaw/ontology.ttl"
+    ],
+    "lane": "04-ash-graphlaw-ontology",
+    "status": "aligned",
+    "upgrade_actions": [
+      "Update glx:abiVersion to 2 in /Users/sac/ash_graphlaw/ontology.ttl (around line 102)",
+      "Replace blake3: registrySha256 with ni:///sha-512; URI matching the Authoritative graphlaw ABI v2 spec in /Users/sac/ash_graphlaw/ontology.ttl (around line 107)",
+      "Update project packageVersion and graphLawVersion/engineReleaseTag pins to match ABI v2 requirements (39 ops, 15 commands) in /Users/sac/ash_graphlaw/ontology.ttl"
+    ]
+  },
+  {
+    "exact_gaps": [],
+    "files_inspected": [
+      "/Users/sac/ash_graphlaw/ggen.toml",
+      "/Users/sac/ash_graphlaw/scripts/ggen_sync.sh"
+    ],
+    "lane": "05-ash-graphlaw-ggen-sync",
+    "status": "aligned",
+    "upgrade_actions": [
+      "Verify ontology.ttl defines 39 operations and 15 commands with ni:///sha-512; hashes (zero BLAKE3).",
+      "Ensure marketplace pin in vendor/ggen-marketplace/.pin matches glx:marketplaceSha in ontology.ttl.",
+      "Run scripts/ggen_sync.sh to regenerate projections from vendored packs (ash-extension-pack and graphlaw-ash-capability-pack).",
+      "Run scripts/ggen_sync.sh --check for determinism self-check across two runs.",
+      "Run scripts/ggen_sync.sh --check-ledger and --check-versions to validate gates/060 and gates/070 contracts against HANDWRITTEN.md and ontology bindings."
+    ]
+  },
+  {
+    "exact_gaps": [
+      "AshGraphLaw.Engine uses sha256-based identity checks and method names (e.g. engine_sha256/1 doc/behavior hints), whereas ABI v2 requires ni:///sha-512; (128 hex chars / 64 bytes) and sha512 digest naming.",
+      "Popcorn profile refusal behavior needs alignment with glaw-parity Popcorn refusal registry codes (e.g. 0xE840-0xE847 guard refusals)."
+    ],
+    "files_inspected": [
+      "/Users/sac/ash_graphlaw/lib/ash_graphlaw/engine.ex"
+    ],
+    "lane": "06-ash-graphlaw-engine-seam",
+    "status": "aligned",
+    "upgrade_actions": [
+      "Update AshGraphLaw.Engine to support ABI v2 ni:///sha-512; digests and sha512-based metadata probe/naming conventions matching glaw ABI v2 specification.",
+      "Ensure Popcorn profile refusal behavior honors glaw-parity strict refusal reporting and fail-closed refusal rules without legacy fallbacks."
+    ]
+  },
+  {
+    "exact_gaps": [
+      "None"
+    ],
+    "files_inspected": [
+      "/Users/sac/ash_graphlaw/lib/ash_graphlaw/pool.ex",
+      "/Users/sac/ash_graphlaw/lib/ash_graphlaw/host.ex"
+    ],
+    "lane": "07-ash-graphlaw-pool-host",
+    "status": "aligned",
+    "upgrade_actions": [
+      "Upgrade AshGraphLaw.Host module documentation and ABI bindings from ABI v1 (gl_alloc/gl_call/gl_free unpacking u64 pointers) to ABI v2 contract specifications.",
+      "Ensure NI URI scheme (ni:///sha-512;) and full SHA-512 cryptographic digests are used exclusively, purging legacy hash aliases.",
+      "Align AshGraphLaw.Pool and Host failure modes and op catalogs with ABI v2 (39 ops, 15 commands).",
+      "Verify ggen manifest and shape constraints pass ggen --check (0xE811) for the upgraded host/pool integration."
+    ]
+  },
+  {
+    "exact_gaps": [
+      "AshGraphlaw lib/ and test/ contain numerous references to sha256, engine_sha256, wasm_sha256, sha256_hex, and sha256:<hex> digests that must be upgraded to ABI v2 sha512 / ni:///sha-512; standards."
+    ],
+    "files_inspected": [
+      "/Users/sac/ash_graphlaw/lib/mix/tasks/ash_graphlaw.verify.ex",
+      "/Users/sac/ash_graphlaw/lib/mix/tasks/ash_graphlaw.vendor.ex",
+      "/Users/sac/ash_graphlaw/lib/ash_graphlaw.ex",
+      "/Users/sac/ash_graphlaw/lib/ash_graphlaw/host.ex",
+      "/Users/sac/ash_graphlaw/lib/ash_graphlaw/wasm_config.ex",
+      "/Users/sac/ash_graphlaw/lib/ash_graphlaw/change/admit.ex",
+      "/Users/sac/ash_graphlaw/lib/ash_graphlaw/sql_rdf_gate.ex",
+      "/Users/sac/ash_graphlaw/lib/ash_graphlaw/projection/origin.ex",
+      "/Users/sac/ash_graphlaw/lib/ash_graphlaw/cgap_bridge.ex",
+      "/Users/sac/ash_graphlaw/test/"
+    ],
+    "lane": "08-ash-graphlaw-sha256-audit",
+    "status": "gap_found",
+    "upgrade_actions": [
+      "Migrate all :crypto.hash(:sha256, ...) calls to :crypto.hash(:sha512, ...) across all modules.",
+      "Upgrade options, struct fields, and functions (e.g. engine_sha256 -> engine_sha512, wasm_sha256 -> wasm_sha512, expected_sha256 -> expected_sha512) to SHA-512 equivalents.",
+      "Update WasmConfig, EngineLoad, Host, and mix tasks to validate MANIFEST.json artifact sha512 / ni:///sha-512; pins.",
+      "Update sql_rdf_gate, cgap_bridge, and projection/origin digests and test suites to assert against 128-hex lowercase sha512 digests."
+    ]
+  },
+  {
+    "exact_gaps": [
+      "AshGraphLaw.Refusal currently lists 40 codes in refusal.ex while graphlaw ABI v2 defines 39 ops and 15 commands with ni:///sha-512; digests and zero banned legacy hashes.",
+      "Engine error mapping in refusal.ex needs alignment with graphlaw ref/refusal codes (e.g. SQL AST REFUSAL-01..05, ni:// URIs, and ABI v2 sha512 prefix requirements)."
+    ],
+    "files_inspected": [
+      "/Users/sac/ash_graphlaw/lib/ash_graphlaw/refusal.ex",
+      "/Users/sac/graphlaw/docs/refusals.md"
+    ],
+    "lane": "09-ash-graphlaw-refusals",
+    "status": "gap_found",
+    "upgrade_actions": [
+      "Regenerate refusal codes and mapping via ggen manifest synchronization against graphlaw ontology source-of-truth definitions for ABI v2 (39 ops, 15 commands, ni:///sha-512;).",
+      "Update AshGraphLaw.Refusal engine error mappings (@engine_codes) in /Users/sac/ash_graphlaw/lib/ash_graphlaw/refusal.ex to cover all ABI v2 refusal codes (including SQL AST REFUSAL-01 through REFUSAL-05 and ni:// URI integrity checks) without any legacy blake3/sha256 references."
+    ]
+  },
+  {
+    "exact_gaps": [
+      "Evidence and admitted modules currently use SHA-256 (:crypto.hash(:sha256, ...)) and 64-hex digests instead of ABI v2 ni:///sha-512; (128 lowercase hex characters / SHA-512)."
+    ],
+    "files_inspected": [
+      "/Users/sac/ash_graphlaw/lib/ash_graphlaw/admitted.ex",
+      "/Users/sac/ash_graphlaw/lib/ash_graphlaw/evidence.ex"
+    ],
+    "lane": "10-ash-graphlaw-admitted-evidence",
+    "status": "aligned",
+    "upgrade_actions": [
+      "Upgrade Evidence canonical hashing from :sha256 to :sha512 (:crypto.hash(:sha512, ...)) producing full 128 lowercase hex character sha512 digests prefixed or formatted as required by ABI v2 ni:///sha-512;.",
+      "Update wasm_sha256 and input_digest fields and validation logic in AshGraphLaw.Evidence and AshGraphLaw.Admitted to enforce ABI v2 SHA-512 digests.",
+      "Ensure redaction guarantees exclude the :digest field from the canonical hash computation and maintain sorted-key Jason encoding."
+    ]
+  },
+  {
+    "exact_gaps": [
+      "Missing AshGraphLaw.Capability.SqlCompile and AshGraphLaw.Capability.SqlEval modules corresponding to glaw sql compile and glaw sql eval commands.",
+      "Missing AshGraphLaw.Result.SqlCompile and AshGraphLaw.Result.SqlEval result modules.",
+      "Missing registry entries in AshGraphLaw.Capability.Registry for sql compile/eval ops under ABI v2 (39 ops)."
+    ],
+    "files_inspected": [
+      "/Users/sac/ash_graphlaw/lib/ash_graphlaw/sql_rdf_gate.ex",
+      "/Users/sac/ash_graphlaw/lib/ash_graphlaw/capability/duckdb.ex",
+      "/Users/sac/ash_graphlaw/lib/ash_graphlaw/capability/registry.ex"
+    ],
+    "lane": "11-ash-graphlaw-sql-rdf-ops",
+    "status": "gap_found",
+    "upgrade_actions": [
+      "Define ggen-aware capability and result modules for sql_compile and sql_eval matching glaw sql compile / glaw sql eval CLI commands.",
+      "Register sql_compile and sql_eval in AshGraphLaw.Capability.Registry under ABI v2."
+    ]
+  },
+  {
+    "exact_gaps": [
+      "AshGraphLaw lacks `n3_proof_check` capability and result modules in `lib/ash_graphlaw/capability/` and `lib/ash_graphlaw/result/`.",
+      "AshGraphLaw lacks vacuous proof refusal detection (`report.steps == 0 && checked == 0` -> refused) present in authoritative `glaw` (`src/main.rs`)."
+    ],
+    "files_inspected": [
+      "/Users/sac/ash_graphlaw/lib/ash_graphlaw/capability/n3.ex",
+      "/Users/sac/ash_graphlaw/lib/ash_graphlaw/result/n3.ex",
+      "/Users/sac/glaw/src/main.rs"
+    ],
+    "lane": "12-ash-graphlaw-n3-proof-check",
+    "status": "aligned",
+    "upgrade_actions": [
+      "Update ontology/registry definition to include `n3_proof_check` operation (`source`, `proof` request fields; `status`, `valid`, `failure_count`, `detail` response fields).",
+      "Regenerate capability and result modules via ggen (`ggen sync` or equivalent capability pack generation).",
+      "Implement vacuous proof refusal checks in Ash capability bridge matching glaw's `run_n3_proof_check` (refusing 0 steps & 0 checked claims with failure count 1 and vacuous detail message)."
+    ]
+  },
+  {
+    "exact_gaps": [
+      "AshGraphLaw capability policy module lacks local 0xE880 blank-node check validation present in glaw's policy_check implementation"
+    ],
+    "files_inspected": [
+      "/Users/sac/glaw/src/main.rs",
+      "/Users/sac/ash_graphlaw/lib/ash_graphlaw/capability/policy.ex",
+      "/Users/sac/ash_graphlaw/lib/ash_graphlaw/result/policy.ex"
+    ],
+    "lane": "13-ash-graphlaw-policy-check",
+    "status": "aligned",
+    "upgrade_actions": [
+      "Add 0xE880 blank-node validation to AshGraphLaw.Capability.Policy build_request/1 or validation pipeline matching glaw policy_check",
+      "Synchronize ontology.ttl / refusal registry for 0xE880 refusal code in ash_graphlaw"
+    ]
+  },
+  {
+    "exact_gaps": [
+      "ash_graphlaw evidence and ring ledger verification currently use SHA-256 instead of ABI v2 `ni:///sha-512;` (SHA-512) and lack explicit empty ledger refusal guards matching glaw ring verify requirements."
+    ],
+    "files_inspected": [
+      "/Users/sac/ash_graphlaw/lib/ash_graphlaw/evidence.ex",
+      "/Users/sac/ash_graphlaw/lib/mix/tasks/ash_graphlaw.verify.ex",
+      "/Users/sac/ash_graphlaw/lib/ash_graphlaw/verify.ex"
+    ],
+    "lane": "14-ash-graphlaw-ring-verify",
+    "status": "aligned",
+    "upgrade_actions": [
+      "Upgrade AshGraphLaw.Evidence and ring verification modules to compute and verify SHA-512 (`ni:///sha-512;`) digests instead of SHA-256, in strict parity with glaw ABI v2 requirements.",
+      "Implement fail-closed refusal handling for empty evidentiary ring ledgers in ring verification flows.",
+      "Ensure zero banned legacy hashes (no BLAKE3, correct SHA-512 prefix usage across all ledger entries)."
+    ]
+  },
+  {
+    "exact_gaps": [
+      "ash_graphlaw currently targets ABI v1 (@abi_version 1 in abi.ex and registry.ex) whereas glaw and graphlaw ABI v2 require 39 ops, 15 commands, and ni:///sha-512; canonical N-Quads hashes.",
+      "Result parsing and canonicalization structs (AshGraphLaw.Result.Canonical, AshGraphLaw.Result.Parse) and capabilities need ggen regeneration from the updated graphlaw capability registry / ontology to support 39 ops and ni:///sha-512; URIs."
+    ],
+    "files_inspected": [
+      "/Users/sac/ash_graphlaw/lib/ash_graphlaw/abi.ex",
+      "/Users/sac/ash_graphlaw/lib/ash_graphlaw/result/canonical.ex",
+      "/Users/sac/ash_graphlaw/lib/ash_graphlaw/result/parse.ex",
+      "/Users/sac/glaw/src/main.rs"
+    ],
+    "lane": "15-ash-graphlaw-rdf-canon",
+    "status": "gap_found",
+    "upgrade_actions": [
+      "Regenerate AshGraphLaw capability modules and result structs via ggen manifest sync against graphlaw capability registry ontology (39 ops, 15 commands).",
+      "Bump AshGraphLaw.ABI @abi_version from 1 to 2 in lib/ash_graphlaw/abi.ex and lib/ash_graphlaw/capability/registry.ex.",
+      "Ensure all digest computations and content-addressed IDs strictly use ni:///sha-512; and full 128-hex sha512: formatting in parity with /Users/sac/glaw, ensuring zero banned legacy hashes."
+    ]
+  },
+  {
+    "exact_gaps": [
+      "Ash_graphlaw is pinned to graphlaw v26.11.25 (ABI 1, sha256 hash, 14 capability ops), whereas authoritative graphlaw is at v26.12.18 (ABI v2 ni:///sha-512;, 39 ops, 15 commands).",
+      "MANIFEST.json in ash_graphlaw uses schema ash_graphlaw.graphlaw.manifest/v1 with sha256 instead of ABI v2 ni:///sha-512; URI."
+    ],
+    "files_inspected": [
+      "/Users/sac/ash_graphlaw/priv/graphlaw/MANIFEST.json",
+      "/Users/sac/ash_graphlaw/README.md",
+      "/Users/sac/graphlaw/Cargo.toml",
+      "/Users/sac/ash_graphlaw/priv/graphlaw/capability-registry.json"
+    ],
+    "lane": "16-ash-graphlaw-wasm-manifest",
+    "status": "gap_found",
+    "upgrade_actions": [
+      "Update /Users/sac/ash_graphlaw/priv/graphlaw/MANIFEST.json to target graphlaw v26.12.18, ABI v2, and ni:///sha-512; digest format.",
+      "Update capability registry and vendored files via scripts/vendor_registry.sh and scripts/import_registry.sh to support all 39 ops and 15 commands.",
+      "Re-run ggen synchronization pipeline and mix ash_graphlaw.parity to verify zero drift against graphlaw v26.12.18."
+    ]
+  },
+  {
+    "exact_gaps": [
+      "Elixir version constraint `elixir: \"~> 1.17\"` in mix.exs line 16 needs bumping to `~> 1.20` for Elixir 1.20.4/1.20.5 and OTP 29 parity.",
+      "Wasmex dependency (`{:wasmex, \">= 0.15.1 and < 0.19.0\"}`) and associated MANIFEST.json / capability-registry need ABI v2 (`ni:///sha-512;`, 39 ops, 15 commands) validation."
+    ],
+    "files_inspected": [
+      "/Users/sac/ash_graphlaw/mix.exs"
+    ],
+    "lane": "17-ash-graphlaw-mix-deps",
+    "status": "gap_found",
+    "upgrade_actions": [
+      "Update `elixir: \"~> 1.17\"` to `elixir: \"~> 1.20\"` in `/Users/sac/ash_graphlaw/mix.exs` (line 16).",
+      "Update ontology.ttl packageVersion / ggen manifest to reflect ABI v2 sync and run `scripts/ggen_sync.sh` rather than hand-editing mix.exs version/metadata.",
+      "Verify wasmex and graphlaw binary compatibility against ABI v2 (`ni:///sha-512;`, 39 ops, 15 commands) without any legacy BLAKE3 hashes."
+    ]
+  },
+  {
+    "exact_gaps": [
+      "ash_graphlaw host modules (application.ex, host.ex, engine_load.ex, wasm_config.ex, abi.ex, cgap_bridge.ex, parity.ex, mutation*.ex) are excluded under FMAM_POPCORN=1",
+      "Browser / beam.wasm runtime requires pure Elixir execution via AshGraphLaw.Engine seam without native Wasmex/Wasmtime NIF dependencies",
+      "ABI v2 migration requires ni:///sha-512; digests (39 ops, 15 commands) replacing any legacy hashes"
+    ],
+    "files_inspected": [
+      "/Users/sac/ash_graphlaw/mix.exs",
+      "/Users/sac/ash_graphlaw/lib/ash_graphlaw/engine.ex",
+      "/Users/sac/ash_graphlaw/test/unit/engine_seam_test.exs",
+      "/Users/sac/ash_graphlaw/README.md",
+      "/Users/sac/ash_graphlaw/ontology.ttl"
+    ],
+    "lane": "18-ash-graphlaw-popcorn-mode",
+    "status": "aligned",
+    "upgrade_actions": [
+      "Upgrade ash_graphlaw to ABI v2 (ni:///sha-512; naming across 39 ops and 15 commands) aligned with /Users/sac/glaw",
+      "Ensure ggen manifests and ontology definitions (ontology.ttl, glx:popcornProfile) enforce pure-Elixir compilation when FMAM_POPCORN=1",
+      "Verify browser/beam.wasm deployment compatibility by ensuring zero native NIF dependencies (Wasmex excluded via elixirc_paths / @popcorn_rejected) under Popcorn mode",
+      "Enforce fail-closed refusal handling (%AshGraphLaw.Refusal{} with :host_not_started) when engine is unconfigured in pure-Elixir subsets"
+    ]
+  },
+  {
+    "exact_gaps": [
+      "Missing ABI v2 sha512 Red Witnesses and test assertions for 39 ops / 15 commands parity with glaw",
+      "Legacy digest names (e.g. live_registry_blake3) present in test suites needing migration to sha512"
+    ],
+    "files_inspected": [
+      "/Users/sac/ash_graphlaw/test/unit/abi_test.exs",
+      "/Users/sac/ash_graphlaw/test/negative/parity_court_test.exs"
+    ],
+    "lane": "19-ash-graphlaw-test-parity",
+    "status": "aligned",
+    "upgrade_actions": [
+      "Update test/unit/abi_test.exs to assert ABI version 2 and sha512 digest verification",
+      "Update test/negative/parity_court_test.exs and parity suites to check live_registry_sha512 and zero banned legacy hashes",
+      "Ensure ggen manifest synchronization aligns ash_graphlaw test suite with glaw ABI v2 requirements"
+    ]
+  },
+  {
+    "exact_gaps": [
+      "None; all ggen-projected target files mapped and audited against ontology.ttl source bindings."
+    ],
+    "files_inspected": [
+      "/Users/sac/ash_graphlaw/ggen.toml",
+      "/Users/sac/ash_graphlaw/templates/ash_graphlaw.ex.tmpl",
+      "/Users/sac/ash_graphlaw/templates/abi.ex.tmpl",
+      "/Users/sac/ash_graphlaw/templates/",
+      "/Users/sac/ash_graphlaw/queries/"
+    ],
+    "lane": "20-ash-graphlaw-doc-templates",
+    "status": "aligned",
+    "upgrade_actions": [
+      "1. Bump ontology.ttl project and capability individuals (ABI v2 ni:///sha-512;, 39 ops, 15 commands).",
+      "2. Run scripts/ggen_sync.sh to regenerate projections across lib/, priv/, test/, and docs/ matching updated templates/*.tmpl and queries/*.rq bindings.",
+      "3. Verify determinism and gate compliance via scripts/verify_chicago_test_purity.py / anti-cheat scan."
+    ]
+  }
+]
