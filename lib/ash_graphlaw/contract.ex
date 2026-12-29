@@ -34,7 +34,8 @@ defmodule AshGraphLaw.Contract do
   """
 
   @payload_steps [:shacl, :n3, :hooks, :plan, :require_receipt, :require_signed_receipt]
-  @hex_key ~r/\A[0-9a-fA-F]{64}\z/
+  @hex_key ~r/\A[0-9a-f]{64}\z/
+  @zero_key String.duplicate("0", 64)
 
   @type refusal :: %{code: atom(), detail: String.t()}
 
@@ -222,7 +223,7 @@ defmodule AshGraphLaw.Contract do
   defp key_refusals(other),
     do: [refusal(:invalid_trusted_key, "trusted_keys must be a list of hex strings, got #{inspect(other)}")]
 
-  defp valid_key?(key), do: is_binary(key) and Regex.match?(@hex_key, key)
+  defp valid_key?(key), do: is_binary(key) and Regex.match?(@hex_key, key) and key != @zero_key
 
   defp refusal(code, detail), do: %{code: code, detail: detail}
 end

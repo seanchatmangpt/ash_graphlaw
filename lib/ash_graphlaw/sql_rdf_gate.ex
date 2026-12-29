@@ -6,8 +6,11 @@ defmodule AshGraphLaw.SqlRdfGate do
   @moduledoc """
   SQLRDF-17 structural admission gate for SQL-over-RDF queries.
 
-  Structurally refuses raw SQL strings (`SELECT`, `INSERT`, `UPDATE`, `DELETE`, `DROP`, `WITH`)
-  with `{:error, %{standing: "REFUSED", code: "SQLRDF-17"}}` and admits only structured
+  Structurally refuses raw SQL strings (`SELECT`, `INSERT`, `UPDATE`, `DELETE`, `DROP`, `WITH`,
+  `CREATE`, `ALTER`, `TRUNCATE`, `ATTACH`, `DETACH`, `COPY`, `PRAGMA`, `EXPORT`, `IMPORT`,
+  `REPLACE`, `MERGE`, `CALL`, `EXEC`, `LOAD`, `INSTALL`, `SHOW`, `DESCRIBE`, `VALUES`,
+  `EXPLAIN`)
+  with `{:error, %{standing: "REFUSED[SQLRDF-17]", code: "SQLRDF-17"}}` and admits only structured
   `sql-ast.ttl` RDF AST query maps, sealing accepted queries with a deterministic SHA-512 digest
   and receipt metadata.
 
@@ -18,11 +21,13 @@ defmodule AshGraphLaw.SqlRdfGate do
   """
 
   alias AshGraphLaw.Capability.DuckDB
+  alias AshGraphLaw.DigestV2
 
   @code "SQLRDF-17"
   @required_schema "sql-ast.ttl"
   @local_digest_algorithm "sha512"
-  @raw_sql_regex ~r/(?:\b|\/\*!\d*)(SELECT|INSERT|UPDATE|DELETE|DROP|WITH)\b/i
+  @sql_comment_regex ~r/\/\*.*?\*\/|--[^\r\n]*(?:\r?\n|$)/s
+  @raw_sql_regex ~r/(?:\b|\/\*!\d*)(SELECT|INSERT|UPDATE|DELETE|DROP|WITH|CREATE|ALTER|TRUNCATE|ATTACH|DETACH|COPY|PRAGMA|EXPORT|IMPORT|REPLACE|MERGE|CALL|EXEC|LOAD|INSTALL|SHOW|DESCRIBE|VALUES|EXPLAIN)\b/i
 
   @type refusal :: %{
           required(:standing) => String.t(),
@@ -60,7 +65,7 @@ defmodule AshGraphLaw.SqlRdfGate do
   is unavailable (no `:local` fail-open fallback).
 
   Raw SQL strings (including nested inside maps or lists) and malformed or non-`sql-ast.ttl`
-  inputs are structurally refused with `{:error, %{standing: "REFUSED", code: "SQLRDF-17", ...}}`.
+  inputs are structurally refused with `{:error, %{standing: "REFUSED[SQLRDF-17]", code: "SQLRDF-17", ...}}`.
   """
   @spec admit(term(), keyword()) :: {:ok, sealed_query()} | {:error, refusal()}
   def admit(input, opts \\ [])
@@ -113,10 +118,19 @@ defmodule AshGraphLaw.SqlRdfGate do
 
   @doc """
   Returns `true` if `value` is a binary containing a raw SQL statement keyword
-  (`SELECT`, `INSERT`, `UPDATE`, `DELETE`, `DROP`, or `WITH`).
+  (`SELECT`, `INSERT`, `UPDATE`, `DELETE`, `DROP`, `WITH`, `CREATE`, `ALTER`, `TRUNCATE`,
+  `ATTACH`, `DETACH`, `COPY`, `PRAGMA`, `EXPORT`, `IMPORT`, `REPLACE`, `MERGE`, `CALL`, `EXEC`,
+  `LOAD`, `INSTALL`, `SHOW`, `DESCRIBE`, `VALUES`, `EXPLAIN`).
+
+  Strips SQL block comments (`/*...*/`) and line comments (`--...\n`) before matching so
+  comment-obfuscated SQL cannot bypass the gate.
   """
   @spec raw_sql?(term()) :: boolean()
-  def raw_sql?(value) when is_binary(value), do: Regex.match?(@raw_sql_regex, value)
+  def raw_sql?(value) when is_binary(value) do
+    stripped = String.replace(value, @sql_comment_regex, "")
+    Regex.match?(@raw_sql_regex, value) or Regex.match?(@raw_sql_regex, stripped)
+  end
+
   def raw_sql?(_other), do: false
 
   @doc """
@@ -133,10 +147,15 @@ defmodule AshGraphLaw.SqlRdfGate do
   @spec verify_seal(sealed_query()) :: :ok | {:error, refusal()}
   def verify_seal(%{query: query, digest: digest})
       when is_map(query) and not is_struct(query) and is_binary(digest) do
-    if seal(query) == digest do
-      :ok
-    else
-      refuse("sealed query digest mismatch")
+    cond do
+      has_raw_sql_field?(query) ->
+        refuse("raw SQL field is structurally refused by #{@code}")
+
+      seal(query) != digest ->
+        refuse("sealed query digest mismatch")
+
+      true ->
+        :ok
     end
   end
 
@@ -147,7 +166,7 @@ defmodule AshGraphLaw.SqlRdfGate do
   defp refuse(reason) do
     {:error,
      %{
-       standing: "REFUSED",
+       standing: "REFUSED[#{@code}]",
        code: @code,
        reason: reason,
        broken_term: :mu_on_O
@@ -160,7 +179,9 @@ defmodule AshGraphLaw.SqlRdfGate do
 
   defp has_raw_sql_field?(map) when is_map(map) do
     Enum.any?(map, fn {key, val} ->
-      (sql_key?(key) and is_binary(val)) or has_raw_sql_field?(val)
+      (sql_key?(key) and
+         (is_binary(val) or (is_atom(val) and not is_nil(val) and not is_boolean(val)))) or
+        has_raw_sql_field?(val)
     end)
   end
 
@@ -174,6 +195,10 @@ defmodule AshGraphLaw.SqlRdfGate do
 
   defp has_raw_sql_field?(val) when is_binary(val) do
     raw_sql?(val)
+  end
+
+  defp has_raw_sql_field?(val) when is_atom(val) do
+    val |> Atom.to_string() |> raw_sql?()
   end
 
   defp has_raw_sql_field?(_other), do: false
@@ -233,20 +258,28 @@ defmodule AshGraphLaw.SqlRdfGate do
         case safe_duckdb_run(duckdb_args, Keyword.get(opts, :engine_opts, [])) do
           {:ok, %DuckDB.Result{receipt: wasm_receipt}} when is_map(wasm_receipt) ->
             algorithm = Map.get(wasm_receipt, "algorithm", @local_digest_algorithm)
-            digest = Map.get(wasm_receipt, "digest", "#{@local_digest_algorithm}:#{hex}")
+            digest = wasm_receipt["digest"]
 
-            {:ok, :graphlaw_wasm,
-             %{
-               algorithm: algorithm,
-               digest: digest,
-               standing: "ADMITTED",
-               code: @code,
-               capability: DuckDB,
-               engine: :graphlaw_wasm
-             }}
+            case DigestV2.validate_sha512_prefixed(digest) do
+              :ok ->
+                {:ok, :graphlaw_wasm,
+                 %{
+                   algorithm: algorithm,
+                   digest: digest,
+                   standing: "ADMITTED",
+                   code: @code,
+                   capability: DuckDB,
+                   engine: :graphlaw_wasm
+                 }}
 
-          _unavailable ->
-            refuse("DuckDB WASM engine unavailable; fail-open :local fallback is refused by #{@code}")
+              {:error, {:refusal, _refusal_code, reason}} ->
+                refuse("DuckDB WASM receipt digest invalid (#{reason}); fail closed by #{@code}")
+            end
+
+          failure ->
+            refuse(
+              "DuckDB WASM engine unavailable (#{format_duckdb_failure(failure)}); fail-open :local fallback is refused by #{@code}"
+            )
         end
       else
         refuse("DuckDB capability unavailable; fail-open :local fallback is refused by #{@code}")
@@ -259,9 +292,25 @@ defmodule AshGraphLaw.SqlRdfGate do
   defp safe_duckdb_run(args, engine_opts) do
     DuckDB.run(args, engine_opts)
   rescue
-    _ -> :unavailable
+    exception -> {:error, {:exception, exception}}
   catch
-    :exit, _ -> :unavailable
+    :exit, reason -> {:error, {:exit, reason}}
+  end
+
+  defp format_duckdb_failure({:error, {:exception, exception}}) do
+    "#{inspect(exception.__struct__)}: #{Exception.message(exception)}"
+  end
+
+  defp format_duckdb_failure({:error, {:exit, reason}}) do
+    "exit: #{inspect(reason)}"
+  end
+
+  defp format_duckdb_failure({:error, reason}) do
+    inspect(reason)
+  end
+
+  defp format_duckdb_failure(unexpected) do
+    "unexpected: #{inspect(unexpected)}"
   end
 
   defp local_receipt(_input, hex) do

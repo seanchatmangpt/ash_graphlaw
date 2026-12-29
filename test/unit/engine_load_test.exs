@@ -28,8 +28,8 @@ defmodule AshGraphLaw.EngineLoadTest do
                ~w(gl_alloc gl_call gl_free memory)
     end
 
-    test "the pin is the GraphLaw v26.11.25 release asset digest (literal control)" do
-      assert EngineLoad.pinned_sha256() == "9aebf9f3c99207af9cb3294aa211d68a26d95fd9f0c569a257bec80f147037b3"
+    test "the pin is the GraphLaw v26.12.29 release asset digest (literal control)" do
+      assert EngineLoad.pinned_sha256() == "27d95820c507069a981a361c0697939fd2cdb04f654dbabf7571ab3a93713b2d"
     end
 
     test "the pin equals the sha256 recorded in the shipped MANIFEST.json" do

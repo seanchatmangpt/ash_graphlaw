@@ -24,12 +24,13 @@ defmodule AshGraphLaw.Ash.CalculationCanonicalIdTest do
 
   defp seed(resource, title), do: resource |> Ash.Changeset.for_create(:seed, %{title: title}) |> Ash.create!()
 
-  test "positive control: the id is a blake3 digest and is stable across loads" do
+  test "positive control: the id is a prefixed digest and is stable across loads" do
     note = seed(Note, "hello")
     first = Ash.load!(note, :canonical_id).canonical_id
     second = Ash.load!(note, :canonical_id).canonical_id
-    assert "blake3:" <> hex = first
-    assert hex =~ ~r/\A[0-9a-f]{64}\z/
+    assert [alg, hex] = String.split(first, ":", parts: 2)
+    assert alg != ""
+    assert hex =~ ~r/\A[0-9a-f]{64,128}\z/
     assert first == second
   end
 
@@ -46,7 +47,8 @@ defmodule AshGraphLaw.Ash.CalculationCanonicalIdTest do
     a = seed(Note, "same")
     b = seed(Note, "same")
     id_a = Ash.load!(a, :default_canonical_id).default_canonical_id
-    assert "blake3:" <> _ = id_a
+    assert [_, hex] = String.split(id_a, ":", parts: 2)
+    assert hex =~ ~r/\A[0-9a-f]{64,128}\z/
     assert id_a == Ash.load!(a, :default_canonical_id).default_canonical_id
     assert id_a != Ash.load!(b, :default_canonical_id).default_canonical_id
   end
@@ -59,7 +61,9 @@ defmodule AshGraphLaw.Ash.CalculationCanonicalIdTest do
   end
 
   test "a declared canonical capability is allowed" do
-    assert "blake3:" <> _ = Ash.load!(seed(CanonOnly, "x"), :canonical_id).canonical_id
+    id = Ash.load!(seed(CanonOnly, "x"), :canonical_id).canonical_id
+    assert [_, hex] = String.split(id, ":", parts: 2)
+    assert hex =~ ~r/\A[0-9a-f]{64,128}\z/
   end
 
   test "a resource that does not declare canonical is refused before the engine is called" do

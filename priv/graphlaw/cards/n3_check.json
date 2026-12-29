@@ -1,0 +1,25 @@
+{
+  "name": "graphlaw-n3_check",
+  "description": "Re-perform every step of an N3 proof against its source under the hardened CheckPolicy. Authority boundary: served by the digest-pinned graphlaw.wasm host, SELECT/CONSTRUCT only - it derives and validates, never authorizes, never carries DO.",
+  "version": "26.12.29",
+  "skills": [
+    {
+      "id": "graphlaw.n3_check.check",
+      "name": "GraphLaw n3_check",
+      "description": "Re-perform every step of an N3 proof against its source under the hardened CheckPolicy.",
+      "tags": [
+        "graphlaw",
+        "a2a-v1.0",
+        "select-construct-only",
+        "n3_check"
+      ]
+    }
+  ],
+  "supportedInterfaces": [
+    {
+      "url": "https://graphlaw.dev/registry#op/n3_check",
+      "protocolBinding": "HTTP+JSON",
+      "protocolVersion": "1.0"
+    }
+  ]
+}

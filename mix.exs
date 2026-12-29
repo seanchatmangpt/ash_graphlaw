@@ -8,7 +8,7 @@ defmodule AshGraphLaw.MixProject do
 
   # Bound to glx:packageVersion in ontology.ttl (rendered by ggen). Never edit here; edit the ontology
   # and run scripts/ggen_sync.sh. The tag pushed for a release must equal this string with a `v` prefix.
-  @version "26.12.1"
+  @version "26.12.29"
   @name "AshGraphLaw"
   @description "GraphLaw WASM admission engine for Ash Framework: derives and validates, never authorizes"
   @github_url "https://github.com/seanchatmangpt/ash_graphlaw"
@@ -91,6 +91,7 @@ defmodule AshGraphLaw.MixProject do
     lib/ash_graphlaw/abi.ex
     lib/ash_graphlaw/cgap_bridge.ex
     lib/ash_graphlaw/parity.ex
+    lib/ash_graphlaw/glaw_cli.ex
     lib/ash_graphlaw/mutation.ex
     lib/ash_graphlaw/mutation/runner.ex
     lib/ash_graphlaw/mutation/catalog.ex
@@ -121,11 +122,12 @@ defmodule AshGraphLaw.MixProject do
     end
   end
 
-  # The Popcorn build rejects the host modules above, but two compiled pure files keep pointing
-  # at them: the facade's `AshGraphLaw.Host.request/info` dispatch and `TwoStageLake`'s
-  # `CgapBridge` digest helper. Those references are suppressed here (not edited in files this
-  # profile does not own); at runtime they die loudly with :undef -- the pure path is the engine
-  # seam (`AshGraphLaw.Engine`), which refuses with a typed `%AshGraphLaw.Refusal{}` instead.
+  # The Popcorn build rejects the host modules above; `AshGraphLaw.Engine`'s host-branch
+  # `AshGraphLaw.Host.request/info` dispatch still points at `AshGraphLaw.Host`, while
+  # `TwoStageLake` now uses direct `:crypto.hash(:sha512, ...)` instead of `CgapBridge`. Those
+  # references are suppressed here (not edited in files this profile does not own); at runtime
+  # they die loudly with :undef -- the pure path is the engine seam (`AshGraphLaw.Engine`),
+  # which refuses with a typed `%AshGraphLaw.Refusal{}` instead.
   defp elixirc_options do
     if fmam_popcorn?() do
       [

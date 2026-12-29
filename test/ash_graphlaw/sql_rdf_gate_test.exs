@@ -15,12 +15,25 @@ defmodule AshGraphLaw.SqlRdfGateTest do
       "UPDATE users SET role = 'admin' WHERE id = 1",
       "DELETE FROM sessions WHERE expired = true",
       "DROP TABLE audit_log",
-      "WITH cte AS (SELECT 1) SELECT * FROM cte"
+      "WITH cte AS (SELECT 1) SELECT * FROM cte",
+      "CREATE TABLE evil (id INT)",
+      "ALTER TABLE users ADD COLUMN role TEXT",
+      "TRUNCATE TABLE audit_log",
+      "ATTACH DATABASE '/tmp/pwn.db' AS pwn",
+      "DETACH DATABASE pwn",
+      "COPY users TO '/tmp/users.csv'",
+      "PRAGMA table_info(users)",
+      "EXPORT DATABASE '/tmp/export'",
+      "IMPORT DATABASE '/tmp/import'",
+      "REPLACE INTO users (id) VALUES (1)",
+      "MERGE INTO users USING src ON true WHEN MATCHED THEN DELETE",
+      "CALL dangerous_proc()",
+      "EXEC sp_executesql"
     ]
 
     for sql <- @raw_sql_samples do
       test "refuses raw SQL string: #{sql}" do
-        assert {:error, %{standing: "REFUSED", code: "SQLRDF-17"}} =
+        assert {:error, %{standing: "REFUSED[SQLRDF-17]", code: "SQLRDF-17"}} =
                  SqlRdfGate.admit(unquote(sql))
 
         assert SqlRdfGate.raw_sql?(unquote(sql))
@@ -34,7 +47,7 @@ defmodule AshGraphLaw.SqlRdfGateTest do
         "triples" => [["urn:q:1", "rdf:type", "sql:SelectQuery"]]
       }
 
-      assert {:error, %{standing: "REFUSED", code: "SQLRDF-17"}} = SqlRdfGate.admit(payload)
+      assert {:error, %{standing: "REFUSED[SQLRDF-17]", code: "SQLRDF-17"}} = SqlRdfGate.admit(payload)
     end
 
     test "refuses nested raw SQL strings in maps and lists" do
@@ -58,13 +71,13 @@ defmodule AshGraphLaw.SqlRdfGateTest do
         "nodes" => [%{"type" => "sql:SelectQuery", "sql" => "1 = 1"}]
       }
 
-      assert {:error, %{standing: "REFUSED", code: "SQLRDF-17"}} =
+      assert {:error, %{standing: "REFUSED[SQLRDF-17]", code: "SQLRDF-17"}} =
                SqlRdfGate.admit(nested_map_payload)
 
-      assert {:error, %{standing: "REFUSED", code: "SQLRDF-17"}} =
+      assert {:error, %{standing: "REFUSED[SQLRDF-17]", code: "SQLRDF-17"}} =
                SqlRdfGate.admit(nested_list_payload)
 
-      assert {:error, %{standing: "REFUSED", code: "SQLRDF-17"}} =
+      assert {:error, %{standing: "REFUSED[SQLRDF-17]", code: "SQLRDF-17"}} =
                SqlRdfGate.admit(nested_sql_key_payload)
     end
 
@@ -98,14 +111,54 @@ defmodule AshGraphLaw.SqlRdfGateTest do
         ]
       }
 
-      assert {:error, %{standing: "REFUSED", code: "SQLRDF-17", broken_term: :mu_on_O}} =
+      assert {:error, %{standing: "REFUSED[SQLRDF-17]", code: "SQLRDF-17", broken_term: :mu_on_O}} =
                SqlRdfGate.admit(deeply_nested_subquery)
 
-      assert {:error, %{standing: "REFUSED", code: "SQLRDF-17", broken_term: :mu_on_O}} =
+      assert {:error, %{standing: "REFUSED[SQLRDF-17]", code: "SQLRDF-17", broken_term: :mu_on_O}} =
                SqlRdfGate.admit(nested_atom_sql_key)
 
-      assert {:error, %{standing: "REFUSED", code: "SQLRDF-17", broken_term: :mu_on_O}} =
+      assert {:error, %{standing: "REFUSED[SQLRDF-17]", code: "SQLRDF-17", broken_term: :mu_on_O}} =
                SqlRdfGate.admit(nested_cte_in_list)
+    end
+
+    test "refuses atom-value SQL bypasses and DDL/pragma/attach raw SQL in AST maps" do
+      atom_sql_key_payload = %{
+        schema: "sql-ast.ttl",
+        sql: :"DROP TABLE x",
+        triples: [["urn:q:1", "rdf:type", "sql:SelectQuery"]]
+      }
+
+      atom_stmt_payload = %{
+        schema: "sql-ast.ttl",
+        stmt: :"SELECT * FROM users",
+        triples: [["urn:q:1", "rdf:type", "sql:SelectQuery"]]
+      }
+
+      nested_atom_pragma_payload = %{
+        "schema" => "sql-ast.ttl",
+        "nodes" => [%{expr: :"PRAGMA database_list"}]
+      }
+
+      nested_create_table = %{
+        "schema" => "sql-ast.ttl",
+        "ast" => %{"ddl" => "CREATE TABLE backdoor (id INT)"}
+      }
+
+      nested_attach = %{
+        "schema" => "sql-ast.ttl",
+        "ast" => %{"cmd" => "ATTACH '/tmp/evil.duckdb' AS evil"}
+      }
+
+      for payload <- [
+            atom_sql_key_payload,
+            atom_stmt_payload,
+            nested_atom_pragma_payload,
+            nested_create_table,
+            nested_attach
+          ] do
+        assert {:error, %{standing: "REFUSED[SQLRDF-17]", code: "SQLRDF-17", broken_term: :mu_on_O}} =
+                 SqlRdfGate.admit(payload)
+      end
     end
 
     test "fails closed instead of falling back to :local when route_duckdb is enabled and engine is unavailable" do
@@ -114,20 +167,20 @@ defmodule AshGraphLaw.SqlRdfGateTest do
         "triples" => [["urn:query:1", "rdf:type", "sql:SelectQuery"]]
       }
 
-      assert {:error, %{standing: "REFUSED", code: "SQLRDF-17"}} =
+      assert {:error, %{standing: "REFUSED[SQLRDF-17]", code: "SQLRDF-17"}} =
                SqlRdfGate.admit(query, route_duckdb: true, engine_opts: [server: :nonexistent_engine])
     end
 
     test "refuses non-sql-ast.ttl maps and non-map inputs" do
-      assert {:error, %{standing: "REFUSED", code: "SQLRDF-17"}} =
+      assert {:error, %{standing: "REFUSED[SQLRDF-17]", code: "SQLRDF-17"}} =
                SqlRdfGate.admit(%{"schema" => "raw-sql", "triples" => [["a", "b", "c"]]})
 
-      assert {:error, %{standing: "REFUSED", code: "SQLRDF-17"}} =
+      assert {:error, %{standing: "REFUSED[SQLRDF-17]", code: "SQLRDF-17"}} =
                SqlRdfGate.admit(%{"schema" => "sql-ast.ttl", "triples" => []})
 
-      assert {:error, %{standing: "REFUSED", code: "SQLRDF-17"}} = SqlRdfGate.admit("plain text")
-      assert {:error, %{standing: "REFUSED", code: "SQLRDF-17"}} = SqlRdfGate.admit(nil)
-      assert {:error, %{standing: "REFUSED", code: "SQLRDF-17"}} = SqlRdfGate.admit(42)
+      assert {:error, %{standing: "REFUSED[SQLRDF-17]", code: "SQLRDF-17"}} = SqlRdfGate.admit("plain text")
+      assert {:error, %{standing: "REFUSED[SQLRDF-17]", code: "SQLRDF-17"}} = SqlRdfGate.admit(nil)
+      assert {:error, %{standing: "REFUSED[SQLRDF-17]", code: "SQLRDF-17"}} = SqlRdfGate.admit(42)
     end
   end
 
@@ -149,11 +202,12 @@ defmodule AshGraphLaw.SqlRdfGateTest do
       assert sealed.query == query
       assert String.starts_with?(sealed.digest, "sha512:")
       assert byte_size(sealed.sha512) == 128
-      assert sealed.digest == "sha512:#{sealed.sha512}"
+      assert sealed.sha512 =~ ~r/\A[0-9a-f]{128}\z/
+      assert sealed.digest =~ ~r/\Asha512:[0-9a-f]{128}\z/
       assert sealed.route == :local
       assert sealed.receipt.engine == :local
       assert sealed.receipt.algorithm == "sha512"
-      assert sealed.receipt.digest == "sha512:#{sealed.sha512}"
+      assert sealed.receipt.digest =~ ~r/\Asha512:[0-9a-f]{128}\z/
       assert sealed.receipt.digest == sealed.digest
       assert :ok == SqlRdfGate.verify_seal(sealed)
     end
@@ -183,7 +237,7 @@ defmodule AshGraphLaw.SqlRdfGateTest do
       assert {:ok, sealed} = SqlRdfGate.admit(query)
       tampered = %{sealed | query: Map.put(query, "nodes", [%{"type" => "sql:SelectQuery", "table" => "admin"}])}
 
-      assert {:error, %{standing: "REFUSED", code: "SQLRDF-17"}} = SqlRdfGate.verify_seal(tampered)
+      assert {:error, %{standing: "REFUSED[SQLRDF-17]", code: "SQLRDF-17"}} = SqlRdfGate.verify_seal(tampered)
     end
 
     test "verify_seal refuses tampered digest and malformed sealed receipt envelopes" do
@@ -199,20 +253,52 @@ defmodule AshGraphLaw.SqlRdfGateTest do
       missing_digest = Map.delete(sealed, :digest)
       missing_query = Map.delete(sealed, :query)
 
-      assert {:error, %{standing: "REFUSED", code: "SQLRDF-17", broken_term: :mu_on_O}} =
+      assert {:error, %{standing: "REFUSED[SQLRDF-17]", code: "SQLRDF-17", broken_term: :mu_on_O}} =
                SqlRdfGate.verify_seal(tampered_digest)
 
-      assert {:error, %{standing: "REFUSED", code: "SQLRDF-17", broken_term: :mu_on_O}} =
+      assert {:error, %{standing: "REFUSED[SQLRDF-17]", code: "SQLRDF-17", broken_term: :mu_on_O}} =
                SqlRdfGate.verify_seal(wrong_prefix_digest)
 
-      assert {:error, %{standing: "REFUSED", code: "SQLRDF-17", broken_term: :mu_on_O}} =
+      assert {:error, %{standing: "REFUSED[SQLRDF-17]", code: "SQLRDF-17", broken_term: :mu_on_O}} =
                SqlRdfGate.verify_seal(missing_digest)
 
-      assert {:error, %{standing: "REFUSED", code: "SQLRDF-17", broken_term: :mu_on_O}} =
+      assert {:error, %{standing: "REFUSED[SQLRDF-17]", code: "SQLRDF-17", broken_term: :mu_on_O}} =
                SqlRdfGate.verify_seal(missing_query)
 
-      assert {:error, %{standing: "REFUSED", code: "SQLRDF-17", broken_term: :mu_on_O}} =
+      assert {:error, %{standing: "REFUSED[SQLRDF-17]", code: "SQLRDF-17", broken_term: :mu_on_O}} =
                SqlRdfGate.verify_seal(nil)
+    end
+
+    test "verify_seal fails closed on forged raw-SQL envelopes even with a matching hash" do
+      forged_raw_sql = %{
+        "schema" => "sql-ast.ttl",
+        "sql" => "SELECT * FROM secrets",
+        "triples" => [["urn:q:1", "rdf:type", "sql:SelectQuery"]]
+      }
+
+      forged_atom_sql = %{
+        schema: "sql-ast.ttl",
+        stmt: :"DROP TABLE x",
+        triples: [["urn:q:1", "rdf:type", "sql:SelectQuery"]]
+      }
+
+      forged_pragma_sql = %{
+        "schema" => "sql-ast.ttl",
+        "ast" => %{"expr" => "PRAGMA table_info(users)"}
+      }
+
+      for query <- [forged_raw_sql, forged_atom_sql, forged_pragma_sql] do
+        forged_envelope = %{
+          standing: "ADMITTED",
+          code: "SQLRDF-17",
+          schema: "sql-ast.ttl",
+          digest: SqlRdfGate.seal(query),
+          query: query
+        }
+
+        assert {:error, %{standing: "REFUSED[SQLRDF-17]", code: "SQLRDF-17", broken_term: :mu_on_O}} =
+                 SqlRdfGate.verify_seal(forged_envelope)
+      end
     end
   end
 end

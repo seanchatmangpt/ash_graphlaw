@@ -8,9 +8,9 @@ defmodule AshGraphLaw.EngineSeamTest do
 
     * with `FMAM_POPCORN` unset, the default engine is the real Wasmex pool and it answers one
       real `capabilities` request from the vendored engine;
-    * the default pure-Elixir SHA-512 compat seam (`CanonicalJSON.blake3/1`) emits a
-      `sha512:` digest while the legacy host compat shim (`Host.b3sum_digest/1`) matches
-      `Host.sha512_digest/1` (128 lowercase hex chars, SHA-512 only);
+    * `CanonicalJSON.sha512/1` emits a full 128-char lowercase hex `sha512:` digest accepted by
+      `CanonicalJSON.validate_sha512_digest!/1` (and malformed digests are refused), while the
+      legacy host compat shim (`Host.b3sum_digest/1`) matches `Host.sha512_digest/1`;
     * with no engine configured (a Popcorn build, or an explicit `nil`), `evaluate/2` returns
       the existing typed refusal (`:host_not_started`), never a fake success.
 
@@ -33,8 +33,7 @@ defmodule AshGraphLaw.EngineSeamTest do
   setup do
     saved = [
       popcorn: System.get_env("FMAM_POPCORN"),
-      engine: app_env(:engine),
-      hasher: app_env(:blake3_hasher)
+      engine: app_env(:engine)
     ]
 
     on_exit(fn -> restore(saved) end)
@@ -58,30 +57,35 @@ defmodule AshGraphLaw.EngineSeamTest do
     end
   end
 
-  describe "the injected BLAKE3 hasher" do
+  describe "the canonical SHA-512 digest seam" do
     @tag :host
-    test "the default pure-Elixir compat hasher emits sha512 and the legacy host compat shim matches sha512_digest/1" do
+    test "CanonicalJSON.sha512/1 emits a valid 128-hex sha512 digest and Host compat shim matches sha512_digest/1" do
       System.delete_env("FMAM_POPCORN")
-      Application.delete_env(:ash_graphlaw, :blake3_hasher)
 
-      assert "sha512:" <> _ = _pure_digest = CanonicalJSON.blake3(@term)
+      digest = CanonicalJSON.sha512(@term)
+      assert digest =~ ~r/\Asha512:[0-9a-f]{128}\z/
+      assert CanonicalJSON.validate_sha512_digest!(digest) == digest
 
       assert byte_size(Host.b3sum_digest("probe")) == 128
       assert Host.b3sum_digest("probe") == Host.sha512_digest("probe")
     end
 
-    test "with :blake3_hasher set to nil, blake3/1 refuses instead of faking a digest" do
-      Application.put_env(:ash_graphlaw, :blake3_hasher, nil)
-
-      assert_raise ArgumentError, ~r/no hasher is available/, fn ->
-        CanonicalJSON.blake3(@term)
+    test "CanonicalJSON.validate_sha512_digest!/1 refuses malformed digests" do
+      assert_raise ArgumentError, ~r/expected "sha512:"/, fn ->
+        CanonicalJSON.validate_sha512_digest!("not-hex")
       end
-    end
 
-    test "an injected hasher returning a non-hex digest raises instead of faking a digest" do
-      Application.put_env(:ash_graphlaw, :blake3_hasher, fn _bytes -> "not-hex" end)
+      assert_raise ArgumentError, ~r/expected "sha512:"/, fn ->
+        CanonicalJSON.validate_sha512_digest!("sha512:deadbeef")
+      end
 
-      assert_raise ArgumentError, ~r/128 lowercase hex/, fn -> CanonicalJSON.blake3(@term) end
+      assert_raise ArgumentError, ~r/128 lowercase hex/, fn ->
+        CanonicalJSON.validate_sha512_digest!("sha512:" <> String.duplicate("A", 128))
+      end
+
+      assert_raise ArgumentError, ~r/all-zero/, fn ->
+        CanonicalJSON.validate_sha512_digest!("sha512:" <> String.duplicate("0", 128))
+      end
     end
   end
 
@@ -174,7 +178,6 @@ defmodule AshGraphLaw.EngineSeamTest do
     end
 
     restore_env(:engine, saved[:engine])
-    restore_env(:blake3_hasher, saved[:hasher])
   end
 
   defp restore_env(key, :absent), do: Application.delete_env(:ash_graphlaw, key)

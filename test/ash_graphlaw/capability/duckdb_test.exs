@@ -48,8 +48,8 @@ defmodule AshGraphLaw.Capability.DuckDBTest do
         "row_count" => 1,
         "fact_count" => 1,
         "receipt" => %{
-          "algorithm" => "sha256",
-          "digest" => "sha256:abcd",
+          "algorithm" => "sha512",
+          "digest" => "sha512:" <> String.duplicate("ab", 64),
           "standing" => "ALIVE"
         }
       }
@@ -67,7 +67,7 @@ defmodule AshGraphLaw.Capability.DuckDBTest do
   end
 
   describe "compact_rows/2" do
-    test "deterministically compacts rows into sorted RDF facts with SHA-256 receipt" do
+    test "deterministically compacts rows into sorted RDF facts with SHA-512 receipt" do
       rows = [
         %{"id" => "b", "val" => 2},
         %{"id" => "a", "val" => 1}
@@ -79,17 +79,20 @@ defmodule AshGraphLaw.Capability.DuckDBTest do
       assert r1.row_count == 2
       assert r1.fact_count == 4
       assert r1.facts == r2.facts
-      assert r1.receipt["standing"] == "ALIVE"
+      assert r1.receipt["standing"] == "PHASE0_COMPACTED"
       assert r1.receipt["digest"] == r2.receipt["digest"]
-      assert r1.receipt["algorithm"] == "sha256"
-      assert String.starts_with?(r1.receipt["digest"], "sha256:")
+      assert r1.receipt["algorithm"] == "sha512"
+      assert String.starts_with?(r1.receipt["digest"], "sha512:")
+      assert byte_size(r1.receipt["digest"]) == 135
     end
 
-    test "labels SHA-256 output accurately as sha256 even when blake3 is requested" do
+    test "labels SHA-512 output accurately as sha512 regardless of legacy digest_algorithm option" do
       rows = [%{"id" => "a", "val" => 1}]
-      assert {:ok, %Result{} = result} = DuckDB.compact_rows(rows, digest_algorithm: "blake3")
-      assert result.receipt["algorithm"] == "sha256"
-      assert String.starts_with?(result.receipt["digest"], "sha256:")
+      assert {:ok, %Result{} = result} = DuckDB.compact_rows(rows, digest_algorithm: "sha256")
+      assert result.receipt["standing"] == "PHASE0_COMPACTED"
+      assert result.receipt["algorithm"] == "sha512"
+      assert String.starts_with?(result.receipt["digest"], "sha512:")
+      assert byte_size(result.receipt["digest"]) == 135
     end
 
     test "refuses non-map elements in rows" do

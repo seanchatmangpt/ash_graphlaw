@@ -111,7 +111,7 @@ defmodule Mix.Tasks.AshGraphlaw.MutateTaskTest do
         assert v["code"] == "mutation_killers_missing"
         assert v["killers"] == Catalog.killers()
         assert v["killer_files"] == []
-        assert v["target"] =~ ~r/^AshGraphLaw\.\S+\.\w+[?!]?\/\d+$/
+        assert v["target"] =~ ~r/^AshGraphLaw\.\S+\.\w+[?!]?\/\d+\z/
       end
     end
 
@@ -179,7 +179,7 @@ defmodule Mix.Tasks.AshGraphlaw.MutateTaskTest do
 
       out = lines()
       assert length(out) == length(Catalog.ids())
-      assert Enum.all?(out, &(&1 =~ ~r/^AGL-MUT-\d{3}\tAshGraphLaw\.\S+\/\d+\tresolvable\tkiller_files=0$/))
+      assert Enum.all?(out, &(&1 =~ ~r/^AGL-MUT-\d{3}\tAshGraphLaw\.\S+\/\d+\tresolvable\tkiller_files=0\z/))
     end
 
     test "killer_files counts what the current directory holds", ctx do

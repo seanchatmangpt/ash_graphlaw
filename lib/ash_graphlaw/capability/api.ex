@@ -7,7 +7,7 @@ defmodule AshGraphLaw.Capability.API do
   @moduledoc ~S"""
   The complete typed GraphLaw capability API.
 
-  One function per registry operation (`14` in registry, SHA-512 ABI v2), each
+  One function per registry operation (`39` in registry, SHA-512 ABI v2), each
   `(args, opts \\ [])`:
 
   - `op(args, opts)` returns `{:ok, result}` or `{:error, %AshGraphLaw.Refusal{}}`.
@@ -27,18 +27,43 @@ defmodule AshGraphLaw.Capability.API do
 
   alias AshGraphLaw.Capability.Canonical
   alias AshGraphLaw.Capability.Capabilities
+  alias AshGraphLaw.Capability.Carrier_decode
+  alias AshGraphLaw.Capability.Carrier_project
+  alias AshGraphLaw.Capability.Columnar_project
+  alias AshGraphLaw.Capability.Columnar_read
   alias AshGraphLaw.Capability.Convert
   alias AshGraphLaw.Capability.Datalog
+  alias AshGraphLaw.Capability.Datalog_check
+  alias AshGraphLaw.Capability.Datalog_evidence
+  alias AshGraphLaw.Capability.Datalog_strata
+  alias AshGraphLaw.Capability.Dataset_statistics
+  alias AshGraphLaw.Capability.Describe
   alias AshGraphLaw.Capability.Entail
+  alias AshGraphLaw.Capability.Entail_explain
+  alias AshGraphLaw.Capability.Entail_report
   alias AshGraphLaw.Capability.Hooks
+  alias AshGraphLaw.Capability.Imports_closure
+  alias AshGraphLaw.Capability.Iri
   alias AshGraphLaw.Capability.Law
   alias AshGraphLaw.Capability.N3
+  alias AshGraphLaw.Capability.N3_check
+  alias AshGraphLaw.Capability.N3_prove
   alias AshGraphLaw.Capability.Parse
   alias AshGraphLaw.Capability.Policy
+  alias AshGraphLaw.Capability.Reason_check
   alias AshGraphLaw.Capability.Shacl
+  alias AshGraphLaw.Capability.Shapes_compile
+  alias AshGraphLaw.Capability.Shapes_emit
+  alias AshGraphLaw.Capability.Shapes_import
+  alias AshGraphLaw.Capability.Shapes_lint
+  alias AshGraphLaw.Capability.Shapes_profile
+  alias AshGraphLaw.Capability.Shapes_rules
   alias AshGraphLaw.Capability.Shex
   alias AshGraphLaw.Capability.Sniff
   alias AshGraphLaw.Capability.Sparql
+  alias AshGraphLaw.Capability.Sparql_update
+  alias AshGraphLaw.Capability.Sssom_parse
+  alias AshGraphLaw.Capability.Sssom_serialize
 
   @typedoc "Request arguments: a keyword list or a map with atom or string snake_case keys."
   @type args :: AshGraphLaw.Capability.args()
@@ -323,6 +348,481 @@ defmodule AshGraphLaw.Capability.API do
   @spec policy!(args(), keyword()) :: Policy.t()
   def policy!(args, opts \\ []) do
     case policy(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Refused, refusal: refusal
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `carrier_project` capability: Project YAML/JSON/TOML/Markdown source into a lossless RDF byte cover and prove the round trip.
+
+  Returns `{:ok, result}` (see `AshGraphLaw.Capability.Carrier_project`) or `{:error, refusal}`.
+  """
+  @spec carrier_project(args(), keyword()) :: {:ok, Carrier_project.t()} | {:error, Refusal.t()}
+  def carrier_project(args, opts \\ []), do: Carrier_project.run(args, opts)
+
+  @doc ~S"""
+  Like `carrier_project/2` but returns the result and raises `AshGraphLaw.Error.Refused` on a refusal.
+  """
+  @spec carrier_project!(args(), keyword()) :: Carrier_project.t()
+  def carrier_project!(args, opts \\ []) do
+    case carrier_project(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Refused, refusal: refusal
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `carrier_decode` capability: Reconstruct source bytes from a carrier cover.
+
+  Returns `{:ok, result}` (see `AshGraphLaw.Capability.Carrier_decode`) or `{:error, refusal}`.
+  """
+  @spec carrier_decode(args(), keyword()) :: {:ok, Carrier_decode.t()} | {:error, Refusal.t()}
+  def carrier_decode(args, opts \\ []), do: Carrier_decode.run(args, opts)
+
+  @doc ~S"""
+  Like `carrier_decode/2` but returns the result and raises `AshGraphLaw.Error.Refused` on a refusal.
+  """
+  @spec carrier_decode!(args(), keyword()) :: Carrier_decode.t()
+  def carrier_decode!(args, opts \\ []) do
+    case carrier_decode(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Refused, refusal: refusal
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `columnar_project` capability: Write a dataset as five in-memory Parquet tables plus a source manifest.
+
+  Returns `{:ok, result}` (see `AshGraphLaw.Capability.Columnar_project`) or `{:error, refusal}`.
+  """
+  @spec columnar_project(args(), keyword()) :: {:ok, Columnar_project.t()} | {:error, Refusal.t()}
+  def columnar_project(args, opts \\ []), do: Columnar_project.run(args, opts)
+
+  @doc ~S"""
+  Like `columnar_project/2` but returns the result and raises `AshGraphLaw.Error.Refused` on a refusal.
+  """
+  @spec columnar_project!(args(), keyword()) :: Columnar_project.t()
+  def columnar_project!(args, opts \\ []) do
+    case columnar_project(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Refused, refusal: refusal
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `columnar_read` capability: Read five base64 Parquet tables back to N-Quads.
+
+  Returns `{:ok, result}` (see `AshGraphLaw.Capability.Columnar_read`) or `{:error, refusal}`.
+  """
+  @spec columnar_read(args(), keyword()) :: {:ok, Columnar_read.t()} | {:error, Refusal.t()}
+  def columnar_read(args, opts \\ []), do: Columnar_read.run(args, opts)
+
+  @doc ~S"""
+  Like `columnar_read/2` but returns the result and raises `AshGraphLaw.Error.Refused` on a refusal.
+  """
+  @spec columnar_read!(args(), keyword()) :: Columnar_read.t()
+  def columnar_read!(args, opts \\ []) do
+    case columnar_read(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Refused, refusal: refusal
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `describe` capability: Symmetric concise bounded description of a subject.
+
+  Returns `{:ok, result}` (see `AshGraphLaw.Capability.Describe`) or `{:error, refusal}`.
+  """
+  @spec describe(args(), keyword()) :: {:ok, Describe.t()} | {:error, Refusal.t()}
+  def describe(args, opts \\ []), do: Describe.run(args, opts)
+
+  @doc ~S"""
+  Like `describe/2` but returns the result and raises `AshGraphLaw.Error.Refused` on a refusal.
+  """
+  @spec describe!(args(), keyword()) :: Describe.t()
+  def describe!(args, opts \\ []) do
+    case describe(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Refused, refusal: refusal
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `dataset_statistics` capability: Term, subject, predicate, object and graph statistics of a dataset.
+
+  Returns `{:ok, result}` (see `AshGraphLaw.Capability.Dataset_statistics`) or `{:error, refusal}`.
+  """
+  @spec dataset_statistics(args(), keyword()) :: {:ok, Dataset_statistics.t()} | {:error, Refusal.t()}
+  def dataset_statistics(args, opts \\ []), do: Dataset_statistics.run(args, opts)
+
+  @doc ~S"""
+  Like `dataset_statistics/2` but returns the result and raises `AshGraphLaw.Error.Refused` on a refusal.
+  """
+  @spec dataset_statistics!(args(), keyword()) :: Dataset_statistics.t()
+  def dataset_statistics!(args, opts \\ []) do
+    case dataset_statistics(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Refused, refusal: refusal
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `sssom_parse` capability: Parse SSSOM TSV into a mapping set with validation diagnostics.
+
+  Returns `{:ok, result}` (see `AshGraphLaw.Capability.Sssom_parse`) or `{:error, refusal}`.
+  """
+  @spec sssom_parse(args(), keyword()) :: {:ok, Sssom_parse.t()} | {:error, Refusal.t()}
+  def sssom_parse(args, opts \\ []), do: Sssom_parse.run(args, opts)
+
+  @doc ~S"""
+  Like `sssom_parse/2` but returns the result and raises `AshGraphLaw.Error.Refused` on a refusal.
+  """
+  @spec sssom_parse!(args(), keyword()) :: Sssom_parse.t()
+  def sssom_parse!(args, opts \\ []) do
+    case sssom_parse(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Refused, refusal: refusal
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `sssom_serialize` capability: Serialize a mapping set to SSSOM TSV.
+
+  Returns `{:ok, result}` (see `AshGraphLaw.Capability.Sssom_serialize`) or `{:error, refusal}`.
+  """
+  @spec sssom_serialize(args(), keyword()) :: {:ok, Sssom_serialize.t()} | {:error, Refusal.t()}
+  def sssom_serialize(args, opts \\ []), do: Sssom_serialize.run(args, opts)
+
+  @doc ~S"""
+  Like `sssom_serialize/2` but returns the result and raises `AshGraphLaw.Error.Refused` on a refusal.
+  """
+  @spec sssom_serialize!(args(), keyword()) :: Sssom_serialize.t()
+  def sssom_serialize!(args, opts \\ []) do
+    case sssom_serialize(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Refused, refusal: refusal
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `imports_closure` capability: Compute the owl:imports closure over caller-supplied documents (offline only).
+
+  Returns `{:ok, result}` (see `AshGraphLaw.Capability.Imports_closure`) or `{:error, refusal}`.
+  """
+  @spec imports_closure(args(), keyword()) :: {:ok, Imports_closure.t()} | {:error, Refusal.t()}
+  def imports_closure(args, opts \\ []), do: Imports_closure.run(args, opts)
+
+  @doc ~S"""
+  Like `imports_closure/2` but returns the result and raises `AshGraphLaw.Error.Refused` on a refusal.
+  """
+  @spec imports_closure!(args(), keyword()) :: Imports_closure.t()
+  def imports_closure!(args, opts \\ []) do
+    case imports_closure(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Refused, refusal: refusal
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `iri` capability: RFC 3986/3987 parse, normalize, resolve, CURIE expand/compact, host and BCP 47 langtag batch actions.
+
+  Returns `{:ok, result}` (see `AshGraphLaw.Capability.Iri`) or `{:error, refusal}`.
+  """
+  @spec iri(args(), keyword()) :: {:ok, Iri.t()} | {:error, Refusal.t()}
+  def iri(args, opts \\ []), do: Iri.run(args, opts)
+
+  @doc ~S"""
+  Like `iri/2` but returns the result and raises `AshGraphLaw.Error.Refused` on a refusal.
+  """
+  @spec iri!(args(), keyword()) :: Iri.t()
+  def iri!(args, opts \\ []) do
+    case iri(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Refused, refusal: refusal
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `datalog_evidence` capability: Semi-naive Datalog with per-row search-completeness evidence.
+
+  Returns `{:ok, result}` (see `AshGraphLaw.Capability.Datalog_evidence`) or `{:error, refusal}`.
+  """
+  @spec datalog_evidence(args(), keyword()) :: {:ok, Datalog_evidence.t()} | {:error, Refusal.t()}
+  def datalog_evidence(args, opts \\ []), do: Datalog_evidence.run(args, opts)
+
+  @doc ~S"""
+  Like `datalog_evidence/2` but returns the result and raises `AshGraphLaw.Error.Refused` on a refusal.
+  """
+  @spec datalog_evidence!(args(), keyword()) :: Datalog_evidence.t()
+  def datalog_evidence!(args, opts \\ []) do
+    case datalog_evidence(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Refused, refusal: refusal
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `datalog_check` capability: SLG-tabled backward resolution of a goal; every answer proof is re-checked.
+
+  Returns `{:ok, result}` (see `AshGraphLaw.Capability.Datalog_check`) or `{:error, refusal}`.
+  """
+  @spec datalog_check(args(), keyword()) :: {:ok, Datalog_check.t()} | {:error, Refusal.t()}
+  def datalog_check(args, opts \\ []), do: Datalog_check.run(args, opts)
+
+  @doc ~S"""
+  Like `datalog_check/2` but returns the result and raises `AshGraphLaw.Error.Refused` on a refusal.
+  """
+  @spec datalog_check!(args(), keyword()) :: Datalog_check.t()
+  def datalog_check!(args, opts \\ []) do
+    case datalog_check(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Refused, refusal: refusal
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `datalog_strata` capability: Predicate stratification of a Datalog rule program.
+
+  Returns `{:ok, result}` (see `AshGraphLaw.Capability.Datalog_strata`) or `{:error, refusal}`.
+  """
+  @spec datalog_strata(args(), keyword()) :: {:ok, Datalog_strata.t()} | {:error, Refusal.t()}
+  def datalog_strata(args, opts \\ []), do: Datalog_strata.run(args, opts)
+
+  @doc ~S"""
+  Like `datalog_strata/2` but returns the result and raises `AshGraphLaw.Error.Refused` on a refusal.
+  """
+  @spec datalog_strata!(args(), keyword()) :: Datalog_strata.t()
+  def datalog_strata!(args, opts \\ []) do
+    case datalog_strata(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Refused, refusal: refusal
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `n3_prove` capability: Run bounded N3 reasoning and return the proof as N3 text in the pe: vocabulary.
+
+  Returns `{:ok, result}` (see `AshGraphLaw.Capability.N3_prove`) or `{:error, refusal}`.
+  """
+  @spec n3_prove(args(), keyword()) :: {:ok, N3_prove.t()} | {:error, Refusal.t()}
+  def n3_prove(args, opts \\ []), do: N3_prove.run(args, opts)
+
+  @doc ~S"""
+  Like `n3_prove/2` but returns the result and raises `AshGraphLaw.Error.Refused` on a refusal.
+  """
+  @spec n3_prove!(args(), keyword()) :: N3_prove.t()
+  def n3_prove!(args, opts \\ []) do
+    case n3_prove(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Refused, refusal: refusal
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `n3_check` capability: Re-perform every step of an N3 proof against its source under the hardened CheckPolicy.
+
+  Returns `{:ok, result}` (see `AshGraphLaw.Capability.N3_check`) or `{:error, refusal}`.
+  """
+  @spec n3_check(args(), keyword()) :: {:ok, N3_check.t()} | {:error, Refusal.t()}
+  def n3_check(args, opts \\ []), do: N3_check.run(args, opts)
+
+  @doc ~S"""
+  Like `n3_check/2` but returns the result and raises `AshGraphLaw.Error.Refused` on a refusal.
+  """
+  @spec n3_check!(args(), keyword()) :: N3_check.t()
+  def n3_check!(args, opts \\ []) do
+    case n3_check(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Refused, refusal: refusal
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `entail_report` capability: Materialize an entailment regime and return the full ReasoningReport.
+
+  Returns `{:ok, result}` (see `AshGraphLaw.Capability.Entail_report`) or `{:error, refusal}`.
+  """
+  @spec entail_report(args(), keyword()) :: {:ok, Entail_report.t()} | {:error, Refusal.t()}
+  def entail_report(args, opts \\ []), do: Entail_report.run(args, opts)
+
+  @doc ~S"""
+  Like `entail_report/2` but returns the result and raises `AshGraphLaw.Error.Refused` on a refusal.
+  """
+  @spec entail_report!(args(), keyword()) :: Entail_report.t()
+  def entail_report!(args, opts \\ []) do
+    case entail_report(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Refused, refusal: refusal
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `reason_check` capability: Description-Logic reasoner services, each with its DlCertificate.
+
+  Returns `{:ok, result}` (see `AshGraphLaw.Capability.Reason_check`) or `{:error, refusal}`.
+  """
+  @spec reason_check(args(), keyword()) :: {:ok, Reason_check.t()} | {:error, Refusal.t()}
+  def reason_check(args, opts \\ []), do: Reason_check.run(args, opts)
+
+  @doc ~S"""
+  Like `reason_check/2` but returns the result and raises `AshGraphLaw.Error.Refused` on a refusal.
+  """
+  @spec reason_check!(args(), keyword()) :: Reason_check.t()
+  def reason_check!(args, opts \\ []) do
+    case reason_check(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Refused, refusal: refusal
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `entail_explain` capability: A re-checked ChaseProof for one conclusion triple.
+
+  Returns `{:ok, result}` (see `AshGraphLaw.Capability.Entail_explain`) or `{:error, refusal}`.
+  """
+  @spec entail_explain(args(), keyword()) :: {:ok, Entail_explain.t()} | {:error, Refusal.t()}
+  def entail_explain(args, opts \\ []), do: Entail_explain.run(args, opts)
+
+  @doc ~S"""
+  Like `entail_explain/2` but returns the result and raises `AshGraphLaw.Error.Refused` on a refusal.
+  """
+  @spec entail_explain!(args(), keyword()) :: Entail_explain.t()
+  def entail_explain!(args, opts \\ []) do
+    case entail_explain(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Refused, refusal: refusal
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `shapes_lint` capability: Cold certify report for a SHACL shapes graph.
+
+  Returns `{:ok, result}` (see `AshGraphLaw.Capability.Shapes_lint`) or `{:error, refusal}`.
+  """
+  @spec shapes_lint(args(), keyword()) :: {:ok, Shapes_lint.t()} | {:error, Refusal.t()}
+  def shapes_lint(args, opts \\ []), do: Shapes_lint.run(args, opts)
+
+  @doc ~S"""
+  Like `shapes_lint/2` but returns the result and raises `AshGraphLaw.Error.Refused` on a refusal.
+  """
+  @spec shapes_lint!(args(), keyword()) :: Shapes_lint.t()
+  def shapes_lint!(args, opts \\ []) do
+    case shapes_lint(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Refused, refusal: refusal
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `shapes_profile` capability: Dated SHACL law identities and optional SPARQL query admission under a law.
+
+  Returns `{:ok, result}` (see `AshGraphLaw.Capability.Shapes_profile`) or `{:error, refusal}`.
+  """
+  @spec shapes_profile(args(), keyword()) :: {:ok, Shapes_profile.t()} | {:error, Refusal.t()}
+  def shapes_profile(args, opts \\ []), do: Shapes_profile.run(args, opts)
+
+  @doc ~S"""
+  Like `shapes_profile/2` but returns the result and raises `AshGraphLaw.Error.Refused` on a refusal.
+  """
+  @spec shapes_profile!(args(), keyword()) :: Shapes_profile.t()
+  def shapes_profile!(args, opts \\ []) do
+    case shapes_profile(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Refused, refusal: refusal
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `shapes_rules` capability: Run the SHACL-AF rule processor under explicit resource limits.
+
+  Returns `{:ok, result}` (see `AshGraphLaw.Capability.Shapes_rules`) or `{:error, refusal}`.
+  """
+  @spec shapes_rules(args(), keyword()) :: {:ok, Shapes_rules.t()} | {:error, Refusal.t()}
+  def shapes_rules(args, opts \\ []), do: Shapes_rules.run(args, opts)
+
+  @doc ~S"""
+  Like `shapes_rules/2` but returns the result and raises `AshGraphLaw.Error.Refused` on a refusal.
+  """
+  @spec shapes_rules!(args(), keyword()) :: Shapes_rules.t()
+  def shapes_rules!(args, opts \\ []) do
+    case shapes_rules(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Refused, refusal: refusal
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `shapes_compile` capability: Ontology-aware SHACL to JSON Schema/OpenAPI compilation with coverage manifest.
+
+  Returns `{:ok, result}` (see `AshGraphLaw.Capability.Shapes_compile`) or `{:error, refusal}`.
+  """
+  @spec shapes_compile(args(), keyword()) :: {:ok, Shapes_compile.t()} | {:error, Refusal.t()}
+  def shapes_compile(args, opts \\ []), do: Shapes_compile.run(args, opts)
+
+  @doc ~S"""
+  Like `shapes_compile/2` but returns the result and raises `AshGraphLaw.Error.Refused` on a refusal.
+  """
+  @spec shapes_compile!(args(), keyword()) :: Shapes_compile.t()
+  def shapes_compile!(args, opts \\ []) do
+    case shapes_compile(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Refused, refusal: refusal
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `shapes_emit` capability: Compile shapes then project to LinkML, TypeScript, GraphQL or Pydantic.
+
+  Returns `{:ok, result}` (see `AshGraphLaw.Capability.Shapes_emit`) or `{:error, refusal}`.
+  """
+  @spec shapes_emit(args(), keyword()) :: {:ok, Shapes_emit.t()} | {:error, Refusal.t()}
+  def shapes_emit(args, opts \\ []), do: Shapes_emit.run(args, opts)
+
+  @doc ~S"""
+  Like `shapes_emit/2` but returns the result and raises `AshGraphLaw.Error.Refused` on a refusal.
+  """
+  @spec shapes_emit!(args(), keyword()) :: Shapes_emit.t()
+  def shapes_emit!(args, opts \\ []) do
+    case shapes_emit(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Refused, refusal: refusal
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `shapes_import` capability: Import JSON Schema or LinkML back to SHACL shapes.
+
+  Returns `{:ok, result}` (see `AshGraphLaw.Capability.Shapes_import`) or `{:error, refusal}`.
+  """
+  @spec shapes_import(args(), keyword()) :: {:ok, Shapes_import.t()} | {:error, Refusal.t()}
+  def shapes_import(args, opts \\ []), do: Shapes_import.run(args, opts)
+
+  @doc ~S"""
+  Like `shapes_import/2` but returns the result and raises `AshGraphLaw.Error.Refused` on a refusal.
+  """
+  @spec shapes_import!(args(), keyword()) :: Shapes_import.t()
+  def shapes_import!(args, opts \\ []) do
+    case shapes_import(args, opts) do
+      {:ok, result} -> result
+      {:error, %Refusal{} = refusal} -> raise Refused, refusal: refusal
+    end
+  end
+
+  @doc ~S"""
+  Runs the typed `sparql_update` capability: Atomic SPARQL 1.1 Update over the in-memory dataset; LOAD and SERVICE are refused.
+
+  Returns `{:ok, result}` (see `AshGraphLaw.Capability.Sparql_update`) or `{:error, refusal}`.
+  """
+  @spec sparql_update(args(), keyword()) :: {:ok, Sparql_update.t()} | {:error, Refusal.t()}
+  def sparql_update(args, opts \\ []), do: Sparql_update.run(args, opts)
+
+  @doc ~S"""
+  Like `sparql_update/2` but returns the result and raises `AshGraphLaw.Error.Refused` on a refusal.
+  """
+  @spec sparql_update!(args(), keyword()) :: Sparql_update.t()
+  def sparql_update!(args, opts \\ []) do
+    case sparql_update(args, opts) do
       {:ok, result} -> result
       {:error, %Refusal{} = refusal} -> raise Refused, refusal: refusal
     end

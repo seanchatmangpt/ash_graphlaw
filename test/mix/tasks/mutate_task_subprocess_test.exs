@@ -63,7 +63,7 @@ defmodule Mix.Tasks.AshGraphlaw.MutateTaskSubprocessTest do
       assert Enum.map(listed, &hd/1) == Catalog.ids()
 
       for [_id, target, status_text, "killer_files=" <> count] <- listed do
-        assert target =~ ~r/^AshGraphLaw\.\S+\/\d+$/
+        assert target =~ ~r/^AshGraphLaw\.\S+\/\d+\z/
         assert status_text == "resolvable"
         assert String.to_integer(count) > 0, "#{target} has no killer files in the real project"
       end

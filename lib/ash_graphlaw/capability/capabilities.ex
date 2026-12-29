@@ -114,7 +114,7 @@ defmodule AshGraphLaw.Capability.Capabilities do
       type: "string",
       required: false,
       nullable: false,
-      doc: "Registry schema id; absent on engines older than v26.10.28.",
+      doc: "Registry schema id; absent on engines older than v26.9.29.",
       enum: nil,
       default: nil
     },
@@ -124,7 +124,7 @@ defmodule AshGraphLaw.Capability.Capabilities do
       type: "string",
       required: false,
       nullable: false,
-      doc: "Registry digest; absent on engines older than v26.10.28.",
+      doc: "Registry digest; absent on engines older than v26.9.29.",
       enum: nil,
       default: nil
     },
@@ -134,7 +134,7 @@ defmodule AshGraphLaw.Capability.Capabilities do
       type: "string",
       required: false,
       nullable: false,
-      doc: "Surface digest; absent on engines older than v26.10.28.",
+      doc: "Surface digest; absent on engines older than v26.9.29.",
       enum: nil,
       default: nil
     }

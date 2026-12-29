@@ -125,7 +125,7 @@ defmodule AshGraphLaw.Property.AuthorityTest do
         assert identity == Authority.identity(container)
         assert identity.ceiling == granted
         assert identity.lease_id == id
-        assert identity.lease_digest =~ ~r/\A[0-9a-f]{64}\z/
+        assert identity.lease_digest =~ ~r/\A[0-9a-f]{128}\z/
         assert Authority.identity(Lease.container(granted, id: id <> "x")).lease_digest != identity.lease_digest
       end
     end

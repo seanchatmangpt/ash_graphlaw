@@ -11,7 +11,7 @@ defmodule AshGraphLaw.Projection.Origin do
   An origin is data, not authority. It names the subject a projection observed and binds it to
   the SHA-256 of the exact projected text (`:data_sha256`), so an admission can later be traced
   back to what it observed. `to_map/1` is string-keyed and JSON-safe; `digest/1` is the
-  canonical-JSON SHA-256 (`"sha256:<hex>"`) of that map.
+  canonical-JSON SHA-512 ABI v2 (`"sha512:<128-hex>"`) of that map.
   """
 
   alias AshGraphLaw.Capability.CanonicalJSON
@@ -79,9 +79,9 @@ defmodule AshGraphLaw.Projection.Origin do
     }
   end
 
-  @doc "Canonical-JSON SHA-256 of `to_map/1` (`\"sha256:<hex>\"`)."
+  @doc "Canonical-JSON SHA-512 ABI v2 of `to_map/1` (`\"sha512:<128-hex>\"`)."
   @spec digest(t()) :: String.t()
-  def digest(%__MODULE__{} = origin), do: origin |> to_map() |> CanonicalJSON.sha256()
+  def digest(%__MODULE__{} = origin), do: origin |> to_map() |> CanonicalJSON.sha512()
 
   defp pk_map(pk) when is_map(pk), do: Map.new(pk, fn {k, v} -> {to_string(k), json_value(v)} end)
   defp pk_map(_other), do: %{}

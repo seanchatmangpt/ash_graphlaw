@@ -158,12 +158,12 @@ defmodule AshGraphLaw.Compat.RawCallOpsTest do
     assert length(@ops) == 14
   end
 
-  test "positive control: capabilities through call/2 reports the 13 legacy ops, plus policy from v26.9.29", %{
+  test "positive control: capabilities through call/2 reports the 13 legacy ops plus registry additions", %{
     server: s
   } do
     assert {:ok, %{"ops" => ops}} = AshGraphLaw.call(@requests["capabilities"], server: s)
     assert Enum.take(ops, 13) == @legacy_ops
-    assert (ops -- @legacy_ops) in [[], ["policy"]]
+    assert (ops -- @legacy_ops) in [[], ["policy"], AshGraphLaw.Capability.Registry.names() -- @legacy_ops]
   end
 
   for op <- @ops do

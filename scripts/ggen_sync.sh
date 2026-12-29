@@ -40,15 +40,23 @@ pack_root="vendor/ggen-marketplace/packs"
 own="ash_graphlaw"
 pin_file="vendor/ggen-marketplace/.pin"
 
-# Capability op names in registry order (the 14 ABI ops of graphlaw.capability-registry/1). The
+# Capability op names in registry order (the 39 ABI ops of graphlaw.capability-registry/1). The
 # parity court (mix ash_graphlaw.parity, P4/P5) proves this list against the live registry; the
 # gates never hardcode the count. The law op decodes to AshGraphLaw.Admitted (OpBinding
 # bindingResultModule), so it has a capability module and a doc but no Result module.
 CAPABILITY_OPS=(
   capabilities sniff parse convert canonical sparql shacl shex n3 entail datalog hooks law policy
+  carrier_project carrier_decode columnar_project columnar_read describe dataset_statistics
+  sssom_parse sssom_serialize imports_closure iri datalog_evidence datalog_check datalog_strata
+  n3_prove n3_check entail_report reason_check entail_explain shapes_lint shapes_profile
+  shapes_rules shapes_compile shapes_emit shapes_import sparql_update
 )
 RESULT_OPS=(
   capabilities sniff parse convert canonical sparql shacl shex n3 entail datalog hooks policy
+  carrier_project carrier_decode columnar_project columnar_read describe dataset_statistics
+  sssom_parse sssom_serialize imports_closure iri datalog_evidence datalog_check datalog_strata
+  n3_prove n3_check entail_report reason_check entail_explain shapes_lint shapes_profile
+  shapes_rules shapes_compile shapes_emit shapes_import sparql_update
 )
 
 # Every projection this wrapper is answerable for (seam S1). Hashed by --check.

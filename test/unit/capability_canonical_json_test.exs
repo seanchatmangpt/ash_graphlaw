@@ -105,7 +105,7 @@ defmodule AshGraphLaw.Unit.CapabilityCanonicalJSONTest do
         "other_dialects" => ["n3"]
       }
 
-      # blake3 (v26.10.28+)
+      # sha512 (ABI v2)
       assert CanonicalJSON.surface_digest(response) == @surface_sha
     end
 

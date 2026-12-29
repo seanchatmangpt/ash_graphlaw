@@ -94,7 +94,7 @@ defmodule AshGraphLaw.VersionSyncTest do
 
   test "positive control: every source yields a calver string" do
     for {path, v} <- sources(@manifest) do
-      assert is_binary(v) and v =~ ~r/^\d{2}\.\d{1,2}\.\d{1,2}$/, "#{path}: #{inspect(v)}"
+      assert is_binary(v) and v =~ ~r/^\d{2}\.\d{1,2}\.\d{1,2}\z/, "#{path}: #{inspect(v)}"
     end
   end
 

@@ -9,6 +9,15 @@ All notable changes to this project are documented in this file. The format foll
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses calendar versioning
 (`YY.M.N`).
 
+## [26.12.29] - 2026-12-29
+
+CalVer `v26.12.29` upgrade:
+
+- Synchronized `priv/graphlaw/graphlaw.wasm` (`32,056,921 B`, SHA-256 `27d95820c507069a981a361c0697939fd2cdb04f654dbabf7571ab3a93713b2d`, SHA-512 `5a9ceacf934aab3ab1d25fa8ae186393429211d04407bc00281ac9a2d103361d16b1095e5621845e9d06f072f2c79c3210647edf704358dce1bd35f2bb969bbc`) and `priv/graphlaw/MANIFEST.json` to GraphLaw `v26.12.29`.
+- Synchronized `priv/graphlaw/capability-registry.{json,ttl}`, `priv/graphlaw/op-examples.json`, `priv/graphlaw/cards/*.json`, and `ontology.ttl` to the 39-op `26.12.29` capability registry (`registry_sha512` and `surface_sha512` verified under ABI v2).
+- Added typed `AshGraphLaw.Capability.*` and `AshGraphLaw.Result.*` modules, `AshGraphLaw.Capability.API` functions, `AshGraphLaw` root delegates, and `AshGraphLaw.Capability.Limits` entries for all 39 ops and 39 limits.
+- Aligned `gates/070_version_sync_contract.rq`, `AshGraphLaw.Refusal` (`"Fuse"`), `AshGraphLaw.CgapBridge`, and version-pin tests with `26.12.29` and ABI v2 SHA-512.
+
 ## [26.12.1] - 2026-12-01
 
 Version-sync release only: the package version moves from 26.11.17 to 26.12.1 across mix.exs,

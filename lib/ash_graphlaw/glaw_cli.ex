@@ -1,8 +1,10 @@
 defmodule AshGraphLaw.GlawCli do
   @moduledoc """
-  Direct BEAM membrane over `/Users/sac/.local/bin/glaw` (`v26.12.18`, ABI v2
+  Direct BEAM membrane over `glaw` (`v26.12.29`, ABI v2
   `ni:///sha-512;`, 39 registry ops, 15 `clap-noun-verb` commands).
 
+  Resolves the `glaw` executable from `:bin` opt, `GLAW_BIN`, `PATH`
+  (`System.find_executable("glaw")`), and last-resort `@default_bin`.
   Zero shell interpolation (invokes `System.cmd/3` with explicit argv list).
   Zero new dependencies (uses OTP 29 `:json`).
   """
@@ -24,16 +26,12 @@ defmodule AshGraphLaw.GlawCli do
   def registry_schema(opts \\ []), do: exec(["registry", "schema"], opts)
 
   @spec rdf_parse(String.t(), String.t(), keyword()) :: {:ok, map()} | {:error, term()}
-  def rdf_parse(input_path, dialect \\ "turtle", opts \\ [])
-      when is_binary(input_path) and dialect in @allowed_dialects do
-    exec(["rdf", "parse", "--input", input_path, "--dialect", dialect], opts)
-  end
+  def rdf_parse(input_path, dialect \\ "turtle", opts \\ []),
+    do: exec_dialect("rdf", "parse", input_path, dialect, opts)
 
   @spec rdf_canon(String.t(), String.t(), keyword()) :: {:ok, map()} | {:error, term()}
-  def rdf_canon(input_path, dialect \\ "turtle", opts \\ [])
-      when is_binary(input_path) and dialect in @allowed_dialects do
-    exec(["rdf", "canon", "--input", input_path, "--dialect", dialect], opts)
-  end
+  def rdf_canon(input_path, dialect \\ "turtle", opts \\ []),
+    do: exec_dialect("rdf", "canon", input_path, dialect, opts)
 
   @spec n3_derive(String.t(), keyword()) :: {:ok, map()} | {:error, term()}
   def n3_derive(input_path, opts \\ []) when is_binary(input_path),
@@ -45,10 +43,8 @@ defmodule AshGraphLaw.GlawCli do
       do: exec(["n3", "proof-check", "--source", source_path, "--proof", proof_path], opts)
 
   @spec law_parse(String.t(), String.t(), keyword()) :: {:ok, map()} | {:error, term()}
-  def law_parse(input_path, dialect \\ "turtle", opts \\ [])
-      when is_binary(input_path) and dialect in @allowed_dialects do
-    exec(["law", "parse", "--input", input_path, "--dialect", dialect], opts)
-  end
+  def law_parse(input_path, dialect \\ "turtle", opts \\ []),
+    do: exec_dialect("law", "parse", input_path, dialect, opts)
 
   @spec policy_check(String.t(), String.t(), keyword()) :: {:ok, map()} | {:error, term()}
   def policy_check(ttl_path, rules_path, opts \\ [])
@@ -73,25 +69,136 @@ defmodule AshGraphLaw.GlawCli do
     do: exec(["ring", "verify", "--dir", dir_path], opts)
 
   @spec exec([String.t()], keyword()) :: {:ok, map()} | {:error, term()}
-  def exec(argv, opts \\ []) when is_list(argv) do
-    bin = Keyword.get(opts, :bin, @default_bin)
+  def exec(argv, opts \\ []) when is_list(argv) and is_list(opts) do
+    with :ok <- validate_opts(opts),
+         {:ok, bin} <- resolve_bin(opts),
+         :ok <- validate_bin(bin),
+         :ok <- validate_argv(argv) do
+      try do
+        case System.cmd(bin, argv, stderr_to_stdout: true) do
+          {output, 0} ->
+            decode_json(output)
 
-    if File.exists?(bin) do
-      case System.cmd(bin, argv, stderr_to_stdout: true) do
-        {output, 0} ->
-          decode_json(output)
+          {output, code} when is_integer(code) and code != 0 ->
+            {:error, {:glaw_refused, code, String.trim(output)}}
+        end
+      rescue
+        e in ErlangError ->
+          case e.original do
+            reason when reason in [:enoent, :eacces, :enotdir] ->
+              {:error, {:glaw_binary_missing, bin}}
 
-        {output, code} ->
-          {:error, {:glaw_refused, code, String.trim(output)}}
+            _ ->
+              reraise e, __STACKTRACE__
+          end
       end
-    else
-      {:error, {:glaw_binary_missing, bin}}
     end
   end
 
+  defp exec_dialect(noun, verb, input_path, dialect, opts)
+       when is_binary(input_path) and dialect in @allowed_dialects do
+    exec([noun, verb, "--input", input_path, "--dialect", dialect], opts)
+  end
+
+  defp exec_dialect(_noun, _verb, _input_path, dialect, _opts)
+       when dialect not in @allowed_dialects do
+    {:error, {:invalid_dialect, dialect}}
+  end
+
+  defp exec_dialect(_noun, _verb, input_path, _dialect, _opts) do
+    validate_arg(input_path)
+  end
+
+  defp validate_opts(opts) do
+    if Keyword.keyword?(opts), do: :ok, else: {:error, {:invalid_opts, :not_keyword_list}}
+  end
+
+  defp resolve_bin(opts) do
+    case Keyword.fetch(opts, :bin) do
+      {:ok, bin} -> {:ok, bin}
+      :error -> resolve_env_or_path_bin()
+    end
+  end
+
+  defp resolve_env_or_path_bin do
+    case System.get_env("GLAW_BIN") do
+      bin when is_binary(bin) and bin != "" ->
+        {:ok, bin}
+
+      _ ->
+        case System.find_executable("glaw") do
+          bin when is_binary(bin) ->
+            {:ok, bin}
+
+          nil ->
+            case File.lstat(@default_bin) do
+              {:ok, _} -> {:ok, @default_bin}
+              {:error, _} -> {:error, {:glaw_binary_missing, :not_found_in_path}}
+            end
+        end
+    end
+  end
+
+  defp validate_bin(bin) do
+    with :ok <- validate_arg(bin),
+         :ok <- require_absolute_path(bin) do
+      case File.lstat(bin) do
+        {:ok, %File.Stat{type: :symlink}} ->
+          {:error, {:glaw_symlink_rejected, bin}}
+
+        {:ok, %File.Stat{type: :regular, mode: mode}} when is_integer(mode) ->
+          if Bitwise.band(mode, 0o111) != 0 do
+            :ok
+          else
+            {:error, {:glaw_binary_not_executable, bin}}
+          end
+
+        {:ok, %File.Stat{type: type}} ->
+          {:error, {:glaw_invalid_binary_type, type, bin}}
+
+        {:error, reason} when reason in [:enoent, :eacces, :enotdir] ->
+          {:error, {:glaw_binary_missing, bin}}
+
+        {:error, reason} ->
+          {:error, {:glaw_binary_stat_failed, reason, bin}}
+      end
+    end
+  end
+
+  defp require_absolute_path(path) do
+    case Path.type(path) do
+      :absolute -> :ok
+      other -> {:error, {:invalid_bin_path, {other, path}}}
+    end
+  end
+
+  defp validate_argv([]), do: {:error, {:invalid_argv, :empty}}
+
+  defp validate_argv(argv) do
+    Enum.reduce_while(argv, :ok, fn arg, :ok ->
+      case validate_arg(arg) do
+        :ok -> {:cont, :ok}
+        {:error, _} = err -> {:halt, err}
+      end
+    end)
+  end
+
+  defp validate_arg(arg) when is_binary(arg) do
+    cond do
+      arg == "" or String.trim(arg) == "" -> {:error, {:invalid_arg, :empty}}
+      String.contains?(arg, <<0>>) -> {:error, {:invalid_arg, :nul_byte}}
+      String.contains?(arg, ["\r", "\n"]) -> {:error, {:invalid_arg, :newline}}
+      true -> :ok
+    end
+  end
+
+  defp validate_arg(arg), do: {:error, {:invalid_arg, {:not_binary, arg}}}
+
   defp decode_json(output) do
-    trimmed = String.trim(output)
-    {:ok, :json.decode(trimmed)}
+    case :json.decode(output) do
+      decoded when is_map(decoded) -> {:ok, decoded}
+      _ -> {:error, {:invalid_glaw_json, :expected_object}}
+    end
   rescue
     e -> {:error, {:invalid_glaw_json, Exception.message(e)}}
   end

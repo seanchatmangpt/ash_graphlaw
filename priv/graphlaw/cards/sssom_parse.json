@@ -1,0 +1,25 @@
+{
+  "name": "graphlaw-sssom_parse",
+  "description": "Parse SSSOM TSV into a mapping set with validation diagnostics. Authority boundary: served by the digest-pinned graphlaw.wasm host, SELECT/CONSTRUCT only - it derives and validates, never authorizes, never carries DO.",
+  "version": "26.12.29",
+  "skills": [
+    {
+      "id": "graphlaw.sssom_parse.parse",
+      "name": "GraphLaw sssom_parse",
+      "description": "Parse SSSOM TSV into a mapping set with validation diagnostics.",
+      "tags": [
+        "graphlaw",
+        "a2a-v1.0",
+        "select-construct-only",
+        "sssom_parse"
+      ]
+    }
+  ],
+  "supportedInterfaces": [
+    {
+      "url": "https://graphlaw.dev/registry#op/sssom_parse",
+      "protocolBinding": "HTTP+JSON",
+      "protocolVersion": "1.0"
+    }
+  ]
+}

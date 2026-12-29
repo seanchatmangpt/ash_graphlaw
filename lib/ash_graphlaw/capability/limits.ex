@@ -20,25 +20,45 @@ defmodule AshGraphLaw.Capability.Limits do
         }
 
   @limits [
+    %{name: :datalog_derived_facts, value: 200_000, scope: "law", unit: "count", source: "src/abi.rs"},
+    %{name: :datalog_join_steps, value: 50_000_000, scope: "law", unit: "steps", source: "src/abi.rs"},
+    %{name: :datalog_output_bytes, value: 8_388_608, scope: "law", unit: "bytes", source: "src/abi.rs"},
+    %{name: :default_max_skew_secs, value: 60, scope: "law", unit: "secs", source: "src/law.rs"},
+    %{name: :duckdb_max_chunk_bytes, value: 16_777_216, scope: "duckdb", unit: "bytes", source: "src/duckdb_op.rs"},
+    %{name: :duckdb_max_chunk_rows, value: 10000, scope: "duckdb", unit: "count", source: "src/duckdb_op.rs"},
+    %{name: :duckdb_max_cursors, value: 64, scope: "duckdb", unit: "count", source: "src/duckdb_op.rs"},
+    %{name: :duckdb_max_exec_rows, value: 100_000, scope: "duckdb", unit: "count", source: "src/duckdb_op.rs"},
+    %{name: :duckdb_max_retained_rows, value: 1_000_000, scope: "duckdb", unit: "count", source: "src/duckdb_op.rs"},
+    %{name: :duckdb_max_sessions, value: 16, scope: "duckdb", unit: "count", source: "src/duckdb_op.rs"},
+    %{name: :duckdb_max_views, value: 64, scope: "duckdb", unit: "count", source: "src/duckdb_op.rs"},
+    %{name: :duckdb_memory_limit_bytes, value: 33_554_432, scope: "duckdb", unit: "bytes", source: "src/duckdb_op.rs"},
     %{name: :hooks_max_firings, value: 10000, scope: "hooks", unit: "firings", source: "src/hooks.rs"},
     %{name: :hooks_max_rounds, value: 64, scope: "hooks", unit: "rounds", source: "src/hooks.rs"},
     %{name: :hooks_max_state_quads, value: 1_000_000, scope: "hooks", unit: "quads", source: "src/hooks.rs"},
     %{name: :max_atoms_per_field, value: 10000, scope: "abi", unit: "count", source: "src/abi.rs"},
+    %{name: :max_datalog_facts, value: 100_000, scope: "law", unit: "count", source: "src/abi.rs"},
+    %{name: :max_datalog_rules, value: 10000, scope: "law", unit: "count", source: "src/abi.rs"},
     %{name: :max_json_depth, value: 64, scope: "abi", unit: "count", source: "src/abi.rs"},
+    %{name: :max_law_steps, value: 1000, scope: "law", unit: "count", source: "src/abi.rs"},
     %{name: :max_outstanding_alloc_bytes, value: 16_777_216, scope: "wasm", unit: "bytes", source: "src/abi.rs"},
     %{name: :max_plan_actions, value: 1000, scope: "abi", unit: "count", source: "src/abi.rs"},
     %{name: :max_plan_total_atoms, value: 100_000, scope: "plan", unit: "count", source: "src/plan.rs"},
-    %{name: :max_policy_entries, value: 100_000, scope: "abi", unit: "count", source: "src/abi.rs"},
+    %{name: :max_policy_entries, value: 100_000, scope: "law", unit: "count", source: "src/abi.rs"},
     %{name: :max_request_bytes, value: 16_777_216, scope: "abi", unit: "bytes", source: "src/abi.rs"},
     %{name: :n3_max_backward_depth, value: 32, scope: "n3", unit: "count", source: "src/law.rs"},
     %{name: :n3_max_backward_solutions_per_goal, value: 1024, scope: "n3", unit: "count", source: "src/law.rs"},
     %{name: :n3_max_derived_facts, value: 500_000, scope: "n3", unit: "count", source: "src/law.rs"},
-    %{name: :n3_max_iterations, value: 4_000_000, scope: "n3", unit: "count", source: "src/law.rs"},
+    %{name: :n3_max_iterations, value: 4000, scope: "n3", unit: "count", source: "src/law.rs"},
     %{name: :n3_max_match_steps, value: 200_000, scope: "n3", unit: "steps", source: "src/law.rs"},
     %{name: :n3_max_term_bytes, value: 65536, scope: "n3", unit: "bytes", source: "src/law.rs"},
     %{name: :n3_max_term_depth, value: 64, scope: "n3", unit: "count", source: "src/law.rs"},
     %{name: :n3_max_total_bytes, value: 268_435_456, scope: "n3", unit: "bytes", source: "src/law.rs"},
-    %{name: :n3_max_total_steps, value: 50_000_000, scope: "n3", unit: "steps", source: "src/law.rs"}
+    %{name: :n3_max_total_steps, value: 50_000_000, scope: "n3", unit: "steps", source: "src/law.rs"},
+    %{name: :shacl_degree, value: 128, scope: "shacl", unit: "count", source: "src/shacl_guard.rs"},
+    %{name: :shacl_quads, value: 16384, scope: "shacl", unit: "count", source: "src/shacl_guard.rs"},
+    %{name: :shacl_shapes_bytes, value: 131_072, scope: "shacl", unit: "bytes", source: "src/shacl_guard.rs"},
+    %{name: :shacl_validation_depth, value: 16, scope: "shacl", unit: "count", source: "src/shacl_guard.rs"},
+    %{name: :sql_ast_max_depth, value: 64, scope: "duckdb", unit: "count", source: "src/sql_ast/ast.rs"}
   ]
 
   @doc "Every limit in name order."
@@ -58,79 +78,121 @@ defmodule AshGraphLaw.Capability.Limits do
   @spec in_scope(String.t()) :: [limit()]
   def in_scope(scope), do: Enum.filter(@limits, &(&1.scope == scope))
 
+  @doc "Limit `datalog_derived_facts` (count), scope `law`."
+  @spec datalog_derived_facts() :: non_neg_integer()
+  def datalog_derived_facts, do: 200_000
+  @doc "Limit `datalog_join_steps` (steps), scope `law`."
+  @spec datalog_join_steps() :: non_neg_integer()
+  def datalog_join_steps, do: 50_000_000
+  @doc "Limit `datalog_output_bytes` (bytes), scope `law`."
+  @spec datalog_output_bytes() :: non_neg_integer()
+  def datalog_output_bytes, do: 8_388_608
+  @doc "Limit `default_max_skew_secs` (secs), scope `law`."
+  @spec default_max_skew_secs() :: non_neg_integer()
+  def default_max_skew_secs, do: 60
+  @doc "Limit `duckdb_max_chunk_bytes` (bytes), scope `duckdb`."
+  @spec duckdb_max_chunk_bytes() :: non_neg_integer()
+  def duckdb_max_chunk_bytes, do: 16_777_216
+  @doc "Limit `duckdb_max_chunk_rows` (count), scope `duckdb`."
+  @spec duckdb_max_chunk_rows() :: non_neg_integer()
+  def duckdb_max_chunk_rows, do: 10000
+  @doc "Limit `duckdb_max_cursors` (count), scope `duckdb`."
+  @spec duckdb_max_cursors() :: non_neg_integer()
+  def duckdb_max_cursors, do: 64
+  @doc "Limit `duckdb_max_exec_rows` (count), scope `duckdb`."
+  @spec duckdb_max_exec_rows() :: non_neg_integer()
+  def duckdb_max_exec_rows, do: 100_000
+  @doc "Limit `duckdb_max_retained_rows` (count), scope `duckdb`."
+  @spec duckdb_max_retained_rows() :: non_neg_integer()
+  def duckdb_max_retained_rows, do: 1_000_000
+  @doc "Limit `duckdb_max_sessions` (count), scope `duckdb`."
+  @spec duckdb_max_sessions() :: non_neg_integer()
+  def duckdb_max_sessions, do: 16
+  @doc "Limit `duckdb_max_views` (count), scope `duckdb`."
+  @spec duckdb_max_views() :: non_neg_integer()
+  def duckdb_max_views, do: 64
+  @doc "Limit `duckdb_memory_limit_bytes` (bytes), scope `duckdb`."
+  @spec duckdb_memory_limit_bytes() :: non_neg_integer()
+  def duckdb_memory_limit_bytes, do: 33_554_432
   @doc "Limit `hooks_max_firings` (firings), scope `hooks`."
   @spec hooks_max_firings() :: non_neg_integer()
   def hooks_max_firings, do: 10000
-
   @doc "Limit `hooks_max_rounds` (rounds), scope `hooks`."
   @spec hooks_max_rounds() :: non_neg_integer()
   def hooks_max_rounds, do: 64
-
   @doc "Limit `hooks_max_state_quads` (quads), scope `hooks`."
   @spec hooks_max_state_quads() :: non_neg_integer()
   def hooks_max_state_quads, do: 1_000_000
-
   @doc "Limit `max_atoms_per_field` (count), scope `abi`."
   @spec max_atoms_per_field() :: non_neg_integer()
   def max_atoms_per_field, do: 10000
-
+  @doc "Limit `max_datalog_facts` (count), scope `law`."
+  @spec max_datalog_facts() :: non_neg_integer()
+  def max_datalog_facts, do: 100_000
+  @doc "Limit `max_datalog_rules` (count), scope `law`."
+  @spec max_datalog_rules() :: non_neg_integer()
+  def max_datalog_rules, do: 10000
   @doc "Limit `max_json_depth` (count), scope `abi`."
   @spec max_json_depth() :: non_neg_integer()
   def max_json_depth, do: 64
-
+  @doc "Limit `max_law_steps` (count), scope `law`."
+  @spec max_law_steps() :: non_neg_integer()
+  def max_law_steps, do: 1000
   @doc "Limit `max_outstanding_alloc_bytes` (bytes), scope `wasm`."
   @spec max_outstanding_alloc_bytes() :: non_neg_integer()
   def max_outstanding_alloc_bytes, do: 16_777_216
-
   @doc "Limit `max_plan_actions` (count), scope `abi`."
   @spec max_plan_actions() :: non_neg_integer()
   def max_plan_actions, do: 1000
-
   @doc "Limit `max_plan_total_atoms` (count), scope `plan`."
   @spec max_plan_total_atoms() :: non_neg_integer()
   def max_plan_total_atoms, do: 100_000
-
-  @doc "Limit `max_policy_entries` (count), scope `abi`."
+  @doc "Limit `max_policy_entries` (count), scope `law`."
   @spec max_policy_entries() :: non_neg_integer()
   def max_policy_entries, do: 100_000
-
   @doc "Limit `max_request_bytes` (bytes), scope `abi`."
   @spec max_request_bytes() :: non_neg_integer()
   def max_request_bytes, do: 16_777_216
-
   @doc "Limit `n3_max_backward_depth` (count), scope `n3`."
   @spec n3_max_backward_depth() :: non_neg_integer()
   def n3_max_backward_depth, do: 32
-
   @doc "Limit `n3_max_backward_solutions_per_goal` (count), scope `n3`."
   @spec n3_max_backward_solutions_per_goal() :: non_neg_integer()
   def n3_max_backward_solutions_per_goal, do: 1024
-
   @doc "Limit `n3_max_derived_facts` (count), scope `n3`."
   @spec n3_max_derived_facts() :: non_neg_integer()
   def n3_max_derived_facts, do: 500_000
-
   @doc "Limit `n3_max_iterations` (count), scope `n3`."
   @spec n3_max_iterations() :: non_neg_integer()
-  def n3_max_iterations, do: 4_000_000
-
+  def n3_max_iterations, do: 4000
   @doc "Limit `n3_max_match_steps` (steps), scope `n3`."
   @spec n3_max_match_steps() :: non_neg_integer()
   def n3_max_match_steps, do: 200_000
-
   @doc "Limit `n3_max_term_bytes` (bytes), scope `n3`."
   @spec n3_max_term_bytes() :: non_neg_integer()
   def n3_max_term_bytes, do: 65536
-
   @doc "Limit `n3_max_term_depth` (count), scope `n3`."
   @spec n3_max_term_depth() :: non_neg_integer()
   def n3_max_term_depth, do: 64
-
   @doc "Limit `n3_max_total_bytes` (bytes), scope `n3`."
   @spec n3_max_total_bytes() :: non_neg_integer()
   def n3_max_total_bytes, do: 268_435_456
-
   @doc "Limit `n3_max_total_steps` (steps), scope `n3`."
   @spec n3_max_total_steps() :: non_neg_integer()
   def n3_max_total_steps, do: 50_000_000
+  @doc "Limit `shacl_degree` (count), scope `shacl`."
+  @spec shacl_degree() :: non_neg_integer()
+  def shacl_degree, do: 128
+  @doc "Limit `shacl_quads` (count), scope `shacl`."
+  @spec shacl_quads() :: non_neg_integer()
+  def shacl_quads, do: 16384
+  @doc "Limit `shacl_shapes_bytes` (bytes), scope `shacl`."
+  @spec shacl_shapes_bytes() :: non_neg_integer()
+  def shacl_shapes_bytes, do: 131_072
+  @doc "Limit `shacl_validation_depth` (count), scope `shacl`."
+  @spec shacl_validation_depth() :: non_neg_integer()
+  def shacl_validation_depth, do: 16
+  @doc "Limit `sql_ast_max_depth` (count), scope `duckdb`."
+  @spec sql_ast_max_depth() :: non_neg_integer()
+  def sql_ast_max_depth, do: 64
 end

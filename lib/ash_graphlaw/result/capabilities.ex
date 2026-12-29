@@ -18,9 +18,9 @@ defmodule AshGraphLaw.Result.Capabilities do
   - `:rdf_dialects` (`list<string>`): RDF dialect wire names.
   - `:other_dialects` (`list<string>`): Non-RDF dialect wire names.
   - `:ops` (`list<string>`): ABI op names in registry order.
-  - `:registry_schema` (`string`): Registry schema id; absent on engines older than v26.10.28.
-  - `:registry_sha512` (`string`): Registry digest; absent on engines older than v26.10.28.
-  - `:surface_sha512` (`string`): Surface digest; absent on engines older than v26.10.28.
+  - `:registry_schema` (`string`): Registry schema id; absent on engines older than v26.9.29.
+  - `:registry_sha512` (`string`): Registry digest; absent on engines older than v26.9.29.
+  - `:surface_sha512` (`string`): Surface digest; absent on engines older than v26.9.29.
 
   `:raw` is the entire decoded response map (including `"ok"`), so `from_map(m).raw == m` for every
   `m`, including responses that carry fields this version does not model. `from_map/1` never raises:

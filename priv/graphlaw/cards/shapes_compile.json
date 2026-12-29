@@ -1,0 +1,25 @@
+{
+  "name": "graphlaw-shapes_compile",
+  "description": "Ontology-aware SHACL to JSON Schema/OpenAPI compilation with coverage manifest. Authority boundary: served by the digest-pinned graphlaw.wasm host, SELECT/CONSTRUCT only - it derives and validates, never authorizes, never carries DO.",
+  "version": "26.12.29",
+  "skills": [
+    {
+      "id": "graphlaw.shapes_compile.compile",
+      "name": "GraphLaw shapes_compile",
+      "description": "Ontology-aware SHACL to JSON Schema/OpenAPI compilation with coverage manifest.",
+      "tags": [
+        "graphlaw",
+        "a2a-v1.0",
+        "select-construct-only",
+        "shapes_compile"
+      ]
+    }
+  ],
+  "supportedInterfaces": [
+    {
+      "url": "https://graphlaw.dev/registry#op/shapes_compile",
+      "protocolBinding": "HTTP+JSON",
+      "protocolVersion": "1.0"
+    }
+  ]
+}

@@ -66,7 +66,7 @@ defmodule AshGraphLaw.Capability.Decode do
   def variant(%{} = map, tag_field, tags) when is_binary(tag_field) and is_list(tags) do
     case Map.get(map, tag_field) do
       tag when is_binary(tag) ->
-        if tag in tags, do: String.to_atom(tag), else: {:unknown, tag}
+        if tag in tags, do: existing_tag_atom(tag), else: {:unknown, tag}
 
       _ ->
         {:unknown, ""}
@@ -74,6 +74,12 @@ defmodule AshGraphLaw.Capability.Decode do
   end
 
   def variant(_map, _tag_field, _tags), do: {:unknown, ""}
+
+  defp existing_tag_atom(tag) do
+    String.to_existing_atom(tag)
+  rescue
+    ArgumentError -> {:unknown, tag}
+  end
 
   @doc "Reads `name` from a response map and decodes it per `type`; `nil` when absent."
   @spec get(term(), String.t(), String.t() | nil) :: term()

@@ -51,7 +51,7 @@ This brief summarizes enforcement mechanisms inspected directly in source files,
 ### 5. Redaction & Deterministic Replay (`GL-SIG-005`)
 - **Signal:** Exporting sensitive fields to a policy engine or hashing non-canonical JSON breaks privacy expectations and replayability.
 - **What the code does:** [default.ex](file:///Users/sac/ash_graphlaw/lib/ash_graphlaw/projection/default.ex) omits `sensitive?: true` attributes and arguments, escapes control/non-ASCII characters, and sorts/deduplicates N-Triples lines. [canonical_json.ex](file:///Users/sac/ash_graphlaw/lib/ash_graphlaw/capability/canonical_json.ex) rejects floats and emits byte-sorted compact JSON; [blake3.ex](file:///Users/sac/ash_graphlaw/lib/ash_graphlaw/blake3.ex) provides pure-Elixir BLAKE3-256 (replacing default `b3sum` shell-outs per commit `494ae16`).
-- **Boundary:** Custom projections and `law.data/2` implementations must enforce their own redaction; `AshGraphLaw.Host.b3sum_digest/1` remains present as a host-only helper.
+- **Boundary:** Custom projections and `law.data/2` implementations must enforce their own redaction; `AshGraphLaw.Host.b3sum_digest/1` is a deprecated alias delegating to `sha512_digest/1` (full 128-hex lowercase `sha512:`).
 
 ### 6. Schema / Surface Parity & DSL Contract (`GL-SIG-006`)
 - **Signal:** Silent drift between engine binaries, capability registries, and typed SDKs breaks fail-closed assumptions.
@@ -60,7 +60,7 @@ This brief summarizes enforcement mechanisms inspected directly in source files,
 
 ### 7. Query Gate & Lake Slicing (`GL-SIG-007`)
 - **Signal:** Unstructured raw SQL or fail-open fallbacks bypass semantic AST governance.
-- **What the code does:** [sql_rdf_gate.ex](file:///Users/sac/ash_graphlaw/lib/ash_graphlaw/sql_rdf_gate.ex) refuses raw SQL keywords (`SELECT`, `INSERT`, `UPDATE`, `DELETE`, `DROP`, `WITH`, including nested values) and non-`sql-ast.ttl` maps with `SQLRDF-17`, seals accepted maps with SHA-256, and refuses `:local` fallback when `:route_duckdb` or `:duckdb_rows` is requested without `graphlaw.wasm`. [two_stage_lake.ex](file:///Users/sac/ash_graphlaw/lib/ash_graphlaw/two_stage_lake.ex) bounds slice IDs/bytes, refuses vacuous projections, and attaches dual SHA-256 + BLAKE3-256 receipts.
+- **What the code does:** [sql_rdf_gate.ex](file:///Users/sac/ash_graphlaw/lib/ash_graphlaw/sql_rdf_gate.ex) refuses raw SQL keywords (`SELECT`, `INSERT`, `UPDATE`, `DELETE`, `DROP`, `WITH`, including nested values) and non-`sql-ast.ttl` maps with `REFUSED[SQLRDF-17]`, seals accepted maps with SHA-512 (`sha512:`), and refuses `:local` fallback when `:route_duckdb` or `:duckdb_rows` is requested without `graphlaw.wasm`. [two_stage_lake.ex](file:///Users/sac/ash_graphlaw/lib/ash_graphlaw/two_stage_lake.ex) bounds slice IDs/bytes, refuses vacuous projections, and seals working sets and flush batches with SHA-512 ABI v2 (`sha512:`) receipts.
 - **Boundary:** `SQLRDF-17` returns a plain map envelope rather than `%AshGraphLaw.Refusal{}`; raw SQL detection uses a keyword regex heuristic.
 
 ### 8. Non-Vacuous Guard Testing (`GL-SIG-008`)
@@ -84,7 +84,7 @@ This brief summarizes enforcement mechanisms inspected directly in source files,
 - **Dirty working tree:** `test/unit/standing_test.exs` is modified (unstaged) and `docs/commercial-signal-brief.md` is untracked.
 - **Older snapshots in repo docs:** [README.md](file:///Users/sac/ash_graphlaw/README.md) status table cites commit `494ae16`; [claims_and_evidence.md](file:///Users/sac/ash_graphlaw/documentation/reference/claims_and_evidence.md) documents `26.11.10` / `v26.9.28-29`; [RECEIPTS.md](file:///Users/sac/ash_graphlaw/docs/jira/v26.11.10/RECEIPTS.md) is a pinned-window artifact for `26.11.10` (`f190113`); [SECURITY.md](file:///Users/sac/ash_graphlaw/SECURITY.md) lists `latest 26.9.x`.
 - **Untracked local `tmp/` outputs:** `tmp/parity-evidence/parity_report.json` targets `26.10.28` (`34fd4ada...`) and `tmp/mutation-final/mutation_report.json` covers 14 of 16 catalog entries.
-- **Installer & shell-out residue:** [HANDWRITTEN.md](file:///Users/sac/ash_graphlaw/HANDWRITTEN.md) notes a pack-template `SyntaxError` in `ash_graphlaw.install --target` patched by `scripts/ggen_sync.sh`; `Host.b3sum_digest/1` retains a `b3sum` shell-out helper.
+- **Installer & deprecated alias residue:** [HANDWRITTEN.md](file:///Users/sac/ash_graphlaw/HANDWRITTEN.md) notes a pack-template `SyntaxError` in `ash_graphlaw.install --target` patched by `scripts/ggen_sync.sh`; `Host.b3sum_digest/1` is a deprecated alias delegating to `sha512_digest/1` (full 128-hex lowercase `sha512:`).
 - **No external certifications or benchmarks:** MIT library for Elixir/Ash only; no SOC 2 / ISO / FIPS / CMVP attestations, no non-BEAM SDKs, and no published production latency, SLA, or customer-adoption metrics in this repo.
 - **External binary vendoring required:** `graphlaw.wasm` does not ship in Hex and must be fetched and verified separately.
 

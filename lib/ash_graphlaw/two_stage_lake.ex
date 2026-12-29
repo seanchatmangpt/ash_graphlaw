@@ -18,13 +18,13 @@ defmodule AshGraphLaw.TwoStageLake do
     2. **O* Policy Projection**: projects each interned ID through an explicit
        admission policy (`:policy` callback or allow/deny sets) into canonical
        N-Quad statements, refusing vacuous projections where nothing is admitted.
-    3. **Dual-Digest Receipt Sealing**: seals the hydrated working set with
-       both SHA-256 (`:crypto.hash(:sha256, ...)`) and SHA-512 ABI v2
-       (`:crypto.hash(:sha512, ...)`, full 128-hex lowercase `sha512:`) over
-       canonical sorted-key JSON (`AshGraphLaw.Evidence.canonical_json/1`),
-       bound to an `AshGraphLaw.Model.Receipt`.
+    3. **SHA-512 ABI v2 Receipt Sealing**: seals the hydrated working set with
+       SHA-512 ABI v2 (`:crypto.hash(:sha512, ...)`, full 128-hex lowercase
+       `sha512:`) over canonical sorted-key JSON
+       (`AshGraphLaw.Evidence.canonical_json/1`), bound to an
+       `AshGraphLaw.Model.Receipt`.
     4. **Sealed Write-Forward Flush (`emit_flush_batch/2`)**: verifies the
-       hydrated working set's dual seals fail-closed and emits an immutable,
+       hydrated working set's SHA-512 seal fail-closed and emits an immutable,
        content-addressed `FlushBatch` for Stage 2 bulk ingestion.
   """
 
@@ -50,9 +50,7 @@ defmodule AshGraphLaw.TwoStageLake do
       :admitted_ids,
       :rejected_ids,
       :nquads,
-      :slice_sha256,
       :slice_sha512,
-      :sha256_digest,
       :sha512_digest,
       :receipt,
       :standing
@@ -65,9 +63,7 @@ defmodule AshGraphLaw.TwoStageLake do
       :admitted_ids,
       :rejected_ids,
       :nquads,
-      :slice_sha256,
       :slice_sha512,
-      :sha256_digest,
       :sha512_digest,
       :receipt,
       :standing
@@ -81,9 +77,7 @@ defmodule AshGraphLaw.TwoStageLake do
             admitted_ids: [non_neg_integer()],
             rejected_ids: [non_neg_integer()],
             nquads: String.t(),
-            slice_sha256: String.t(),
             slice_sha512: String.t(),
-            sha256_digest: String.t(),
             sha512_digest: String.t(),
             receipt: Receipt.t(),
             standing: :admitted
@@ -100,11 +94,8 @@ defmodule AshGraphLaw.TwoStageLake do
       :target_graph,
       :admitted_count,
       :nquads,
-      :source_slice_sha256,
       :source_slice_sha512,
-      :working_set_sha256,
       :working_set_sha512,
-      :sha256_digest,
       :sha512_digest,
       :receipt,
       :standing
@@ -116,11 +107,8 @@ defmodule AshGraphLaw.TwoStageLake do
       :target_graph,
       :admitted_count,
       :nquads,
-      :source_slice_sha256,
       :source_slice_sha512,
-      :working_set_sha256,
       :working_set_sha512,
-      :sha256_digest,
       :sha512_digest,
       :receipt,
       :standing
@@ -133,11 +121,8 @@ defmodule AshGraphLaw.TwoStageLake do
             target_graph: String.t(),
             admitted_count: pos_integer(),
             nquads: String.t(),
-            source_slice_sha256: String.t(),
             source_slice_sha512: String.t(),
-            working_set_sha256: String.t(),
             working_set_sha512: String.t(),
-            sha256_digest: String.t(),
             sha512_digest: String.t(),
             receipt: Receipt.t(),
             standing: :sealed_for_flush
@@ -261,7 +246,6 @@ defmodule AshGraphLaw.TwoStageLake do
          :ok <- validate_epoch(epoch),
          {:ok, policy_fn} <- resolve_policy(opts, source_graph),
          {:ok, admitted_ids, rejected_ids, nquads} <- apply_o_star_policy(raw_ids, policy_fn) do
-      slice_sha256 = sha256_hex(packed_slice)
       slice_sha512 = sha512_hex(packed_slice)
 
       plan_payload =
@@ -287,7 +271,7 @@ defmodule AshGraphLaw.TwoStageLake do
         plan_sha512: plan_sha512,
         subject_sha512: subject_sha512,
         extra: %{
-          "slice_sha256" => slice_sha256,
+          "slice_sha512" => slice_sha512,
           "rejected_count" => length(rejected_ids)
         }
       }
@@ -301,7 +285,6 @@ defmodule AshGraphLaw.TwoStageLake do
           admitted_ids: admitted_ids,
           rejected_ids: rejected_ids,
           nquads: nquads,
-          slice_sha256: slice_sha256,
           slice_sha512: slice_sha512,
           receipt: receipt
         })
@@ -314,9 +297,7 @@ defmodule AshGraphLaw.TwoStageLake do
         admitted_ids: admitted_ids,
         rejected_ids: rejected_ids,
         nquads: nquads,
-        slice_sha256: slice_sha256,
         slice_sha512: slice_sha512,
-        sha256_digest: sha256_hex(seal_payload),
         sha512_digest: sha512_hex(seal_payload),
         receipt: receipt,
         standing: :admitted
@@ -327,23 +308,17 @@ defmodule AshGraphLaw.TwoStageLake do
   end
 
   @doc """
-  Verifies both the SHA-256 and SHA-512 ABI v2 seals of a `HydratedWorkingSet`.
+  Verifies the SHA-512 ABI v2 seal of a `HydratedWorkingSet`.
   """
   @spec verify_working_set(HydratedWorkingSet.t()) :: :ok | {:error, term()}
   def verify_working_set(%HydratedWorkingSet{} = ws) do
     seal_payload = working_set_seal_payload(ws)
-    expected_sha256 = sha256_hex(seal_payload)
     expected_sha512 = sha512_hex(seal_payload)
 
-    cond do
-      ws.sha256_digest != expected_sha256 ->
-        {:error, {:sha256_mismatch, expected: expected_sha256, got: ws.sha256_digest}}
-
-      ws.sha512_digest != expected_sha512 ->
-        {:error, {:sha512_mismatch, expected: expected_sha512, got: ws.sha512_digest}}
-
-      true ->
-        :ok
+    if ws.sha512_digest != expected_sha512 do
+      {:error, {:sha512_mismatch, expected: expected_sha512, got: ws.sha512_digest}}
+    else
+      :ok
     end
   end
 
@@ -351,7 +326,7 @@ defmodule AshGraphLaw.TwoStageLake do
   Emits a sealed write-forward `FlushBatch` for Stage 2 QLever bulk ingestion
   from a verified `HydratedWorkingSet`.
 
-  Fails closed if the working set's SHA-256 or SHA-512 seal does not verify.
+  Fails closed if the working set's SHA-512 seal does not verify.
 
   Options:
     * `:target_graph` - Stage 2 destination named graph IRI
@@ -394,7 +369,6 @@ defmodule AshGraphLaw.TwoStageLake do
         plan_sha512: plan_sha512,
         subject_sha512: subject_sha512,
         extra: %{
-          "working_set_sha256" => ws.sha256_digest,
           "working_set_sha512" => ws.sha512_digest
         }
       }
@@ -406,28 +380,22 @@ defmodule AshGraphLaw.TwoStageLake do
           target_graph: target_graph,
           admitted_count: length(ws.admitted_ids),
           nquads: ws.nquads,
-          source_slice_sha256: ws.slice_sha256,
           source_slice_sha512: ws.slice_sha512,
-          working_set_sha256: ws.sha256_digest,
           working_set_sha512: ws.sha512_digest,
           receipt: receipt
         })
 
-      sha256_digest = sha256_hex(seal_payload)
       sha512_digest = sha512_hex(seal_payload)
 
       batch = %FlushBatch{
-        batch_id: "flush-#{ws.epoch}-#{binary_part(sha512_digest, 0, 16)}",
+        batch_id: "flush-#{ws.epoch}-#{binary_part(sha512_digest, 7, 16)}",
         epoch: ws.epoch,
         source_graph: ws.source_graph,
         target_graph: target_graph,
         admitted_count: length(ws.admitted_ids),
         nquads: ws.nquads,
-        source_slice_sha256: ws.slice_sha256,
         source_slice_sha512: ws.slice_sha512,
-        working_set_sha256: ws.sha256_digest,
         working_set_sha512: ws.sha512_digest,
-        sha256_digest: sha256_digest,
         sha512_digest: sha512_digest,
         receipt: receipt,
         standing: :sealed_for_flush
@@ -438,23 +406,17 @@ defmodule AshGraphLaw.TwoStageLake do
   end
 
   @doc """
-  Verifies both the SHA-256 and SHA-512 ABI v2 seals of a `FlushBatch`.
+  Verifies the SHA-512 ABI v2 seal of a `FlushBatch`.
   """
   @spec verify_flush_batch(FlushBatch.t()) :: :ok | {:error, term()}
   def verify_flush_batch(%FlushBatch{} = batch) do
     seal_payload = flush_batch_seal_payload(batch)
-    expected_sha256 = sha256_hex(seal_payload)
     expected_sha512 = sha512_hex(seal_payload)
 
-    cond do
-      batch.sha256_digest != expected_sha256 ->
-        {:error, {:sha256_mismatch, expected: expected_sha256, got: batch.sha256_digest}}
-
-      batch.sha512_digest != expected_sha512 ->
-        {:error, {:sha512_mismatch, expected: expected_sha512, got: batch.sha512_digest}}
-
-      true ->
-        :ok
+    if batch.sha512_digest != expected_sha512 do
+      {:error, {:sha512_mismatch, expected: expected_sha512, got: batch.sha512_digest}}
+    else
+      :ok
     end
   end
 
@@ -644,7 +606,6 @@ defmodule AshGraphLaw.TwoStageLake do
       "admitted_ids" => ws.admitted_ids,
       "rejected_ids" => ws.rejected_ids,
       "nquads" => ws.nquads,
-      "slice_sha256" => ws.slice_sha256,
       "slice_sha512" => ws.slice_sha512,
       "receipt" => Receipt.to_map(ws.receipt)
     })
@@ -658,16 +619,10 @@ defmodule AshGraphLaw.TwoStageLake do
       "target_graph" => batch.target_graph,
       "admitted_count" => batch.admitted_count,
       "nquads" => batch.nquads,
-      "source_slice_sha256" => batch.source_slice_sha256,
       "source_slice_sha512" => batch.source_slice_sha512,
-      "working_set_sha256" => batch.working_set_sha256,
       "working_set_sha512" => batch.working_set_sha512,
       "receipt" => Receipt.to_map(batch.receipt)
     })
-  end
-
-  defp sha256_hex(bin) when is_binary(bin) do
-    :crypto.hash(:sha256, bin) |> Base.encode16(case: :lower)
   end
 
   defp sha512_hex(bin) when is_binary(bin) do

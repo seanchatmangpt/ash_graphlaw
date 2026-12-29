@@ -154,7 +154,7 @@
         "test/unit/projection_default_test.exs",
         "test/adversarial/replay_determinism_test.exs"
       ],
-      "limits": "Custom AshGraphLaw.Projection implementations and law.data/2 callbacks are responsible for their own redaction. Legacy AshGraphLaw.Host.b3sum_digest/1 still shells out to external b3sum if called directly."
+      "limits": "Custom AshGraphLaw.Projection implementations and law.data/2 callbacks are responsible for their own redaction. Legacy AshGraphLaw.Host.b3sum_digest/1 is a deprecated alias delegating to sha512_digest/1 (full 128-hex lowercase sha512:)."
     },
     {
       "id": "GL-SIG-006",
@@ -189,7 +189,7 @@
       "title": "SQLRDF-17 raw SQL refusal gate and dual-digest bounded lake slicing",
       "category": "query_admission_and_data_lineage",
       "buyer_pain": "Raw SQL strings bypassing structured query governance, fail-open local fallbacks when DuckDB WASM is unavailable, or unbounded lake-to-kernel slice hydration.",
-      "enforcement_mechanism": "AshGraphLaw.SqlRdfGate refuses raw SQL keywords (SELECT, INSERT, UPDATE, DELETE, DROP, WITH, including nested in maps or lists) and non-sql-ast.ttl maps with %{standing: \"REFUSED\", code: \"SQLRDF-17\"}, seals admitted AST maps with canonical SHA-256 digests, and refuses fail-open :local fallback when :route_duckdb or :duckdb_rows is requested without graphlaw.wasm. AshGraphLaw.TwoStageLake enforces max_slice_ids and max_slice_bytes ceilings, rejects vacuous projections, and seals working sets and flush batches with SHA-256 and pure-Elixir BLAKE3-256 receipts.",
+      "enforcement_mechanism": "AshGraphLaw.SqlRdfGate refuses raw SQL keywords (SELECT, INSERT, UPDATE, DELETE, DROP, WITH, including nested in maps or lists) and non-sql-ast.ttl maps with %{standing: \"REFUSED[SQLRDF-17]\", code: \"SQLRDF-17\"}, seals admitted AST maps with canonical SHA-512 digests, and refuses fail-open :local fallback when :route_duckdb or :duckdb_rows is requested without graphlaw.wasm. AshGraphLaw.TwoStageLake enforces max_slice_ids and max_slice_bytes ceilings, rejects vacuous projections, and seals working sets and flush batches with SHA-512 ABI v2 (sha512:) receipts.",
       "refusal_codes": [
         "SQLRDF-17"
       ],
@@ -202,7 +202,7 @@
         "test/ash_graphlaw/two_stage_lake_test.exs",
         "test/ash_graphlaw/capability/duckdb_test.exs"
       ],
-      "limits": "SQLRDF-17 uses a map refusal envelope rather than the 40-code AshGraphLaw.Refusal struct. When :route_duckdb is false and :duckdb_rows is omitted, SqlRdfGate emits a :local SHA-256 receipt rather than routing through graphlaw.wasm. Raw SQL detection uses a keyword regex heuristic (\\b(SELECT|INSERT|UPDATE|DELETE|DROP|WITH)\\b/i)."
+      "limits": "SQLRDF-17 uses a map refusal envelope rather than the 40-code AshGraphLaw.Refusal struct. When :route_duckdb is false and :duckdb_rows is omitted, SqlRdfGate emits a :local SHA-512 receipt rather than routing through graphlaw.wasm. Raw SQL detection uses a keyword regex heuristic (\\b(SELECT|INSERT|UPDATE|DELETE|DROP|WITH)\\b/i)."
     },
     {
       "id": "GL-SIG-008",
@@ -276,7 +276,7 @@
     "Observation only: admissions never execute consequences and AshGraphLaw.Standing.of/1 never assigns :ALIVE from an admission or refusal alone.",
     "graphlaw.wasm is git-ignored and omitted from the Hex package; operators must fetch and verify it via mix ash_graphlaw.vendor and mix ash_graphlaw.verify.",
     "Off-table DuckDB capability (lib/ash_graphlaw/capability/duckdb.ex) calls AshGraphLaw.call/2 outside the hashed 14-op Registry table; SQLRDF-17 returns a map envelope rather than an AshGraphLaw.Refusal struct.",
-    "Legacy AshGraphLaw.Host.b3sum_digest/1 still shells out to external b3sum (though CanonicalJSON.blake3/1 now defaults to pure-Elixir AshGraphLaw.Blake3). HANDWRITTEN.md records a pack-template SyntaxError defect in ash_graphlaw.install --target patched by scripts/ggen_sync.sh.",
+    "Legacy AshGraphLaw.Host.b3sum_digest/1 is a deprecated alias delegating to sha512_digest/1 (full 128-hex lowercase sha512:) rather than shelling out to external b3sum. HANDWRITTEN.md records a pack-template SyntaxError defect in ash_graphlaw.install --target patched by scripts/ggen_sync.sh.",
     "Several docs contain older version snapshots: README.md status table cites commit 494ae16, documentation/reference/claims_and_evidence.md reflects 26.11.10 / v26.9.28-29, docs/jira/v26.11.10/RECEIPTS.md is a pinned-window artifact for 26.11.10, and SECURITY.md lists latest 26.9.x.",
     "Untracked local artifacts tmp/parity-evidence/parity_report.json (26.10.28) and tmp/mutation-final/mutation_report.json (14 of 16 mutants, :wasm excluded) do not bind to HEAD 39e2571 or engine v26.11.25.",
     "No built-in receipt persistence store (evidence lives in changeset context), no atomic bulk-update support ({:not_atomic, ...}), and no Reactor middleware (steps only).",

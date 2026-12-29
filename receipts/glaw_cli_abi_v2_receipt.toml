@@ -6,7 +6,8 @@ timestamp_utc = "2026-12-24T06:00:00Z"
 crypto_mode = "SHA-512-CHAIN-PHASE0"
 ga_eligible = false
 pushed = false
-standing = "ALIVE_GLAW_CLI_MEMBRANE_UNVERIFIED_WASM_ABI"
+standing = "PARTIAL"
+verifier_script = "test/glaw_cli_red_witness.exs"
 
 [added]
 digest_v2 = "lib/ash_graphlaw/digest_v2.ex"
@@ -18,6 +19,7 @@ upgrade_plan_md = "docs/glaw_abi_v2_upgrade_plan.md"
 sql_rdf_gate = "lib/ash_graphlaw/sql_rdf_gate.ex (@local_digest_algorithm -> sha512, :crypto.hash(:sha512, ...))"
 
 [verification]
+verifier_cmd = "elixir test/glaw_cli_red_witness.exs"
 toolchain = "OTP 29 + Elixir 1.20.4-otp-29 (env -i pinned)"
 glaw_binary = "/Users/sac/.local/bin/glaw"
 pos_passed = 6

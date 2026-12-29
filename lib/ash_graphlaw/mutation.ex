@@ -108,7 +108,24 @@ defmodule AshGraphLaw.Mutation do
           clauses_mutated: pos_integer()
         }
 
-  @arg_prefix "ChicagoArg"
+  @arg_vars {
+    :ChicagoArg1,
+    :ChicagoArg2,
+    :ChicagoArg3,
+    :ChicagoArg4,
+    :ChicagoArg5,
+    :ChicagoArg6,
+    :ChicagoArg7,
+    :ChicagoArg8,
+    :ChicagoArg9,
+    :ChicagoArg10,
+    :ChicagoArg11,
+    :ChicagoArg12,
+    :ChicagoArg13,
+    :ChicagoArg14,
+    :ChicagoArg15,
+    :ChicagoArg16
+  }
   @lock_resource {__MODULE__, :engine}
   @compile_opts [:binary, :return_errors, :return_warnings, :no_auto_import, :debug_info]
   @subject_app :ash_graphlaw
@@ -340,7 +357,8 @@ defmodule AshGraphLaw.Mutation do
     |> Enum.map(fn {pattern, i} -> {:match, anno, {:var, anno, arg_var(i)}, pattern} end)
   end
 
-  defp arg_var(i), do: String.to_atom(@arg_prefix <> Integer.to_string(i))
+  defp arg_var(i) when is_integer(i) and i >= 1 and i <= tuple_size(@arg_vars),
+    do: elem(@arg_vars, i - 1)
 
   defp parse_body(source, anno) do
     with {:ok, tokens, _end} <- :erl_scan.string(String.to_charlist(source), :erl_anno.line(anno)),
@@ -420,6 +438,12 @@ defmodule AshGraphLaw.Mutation do
   end
 
   defp applied_info(plan) do
+    call_count_enabled =
+      case enable_call_count(plan) do
+        {:ok, enabled} -> enabled
+        {:error, _reason} = error -> error
+      end
+
     %{
       mutation_id: plan.mutation_id,
       target: plan.target,
@@ -428,7 +452,7 @@ defmodule AshGraphLaw.Mutation do
       original_md5: plan.original_md5,
       mutant_md5: plan.mutant_md5,
       loaded_md5: loaded_md5(plan.module),
-      call_count_enabled: enable_call_count(plan)
+      call_count_enabled: call_count_enabled
     }
   end
 
@@ -505,7 +529,12 @@ defmodule AshGraphLaw.Mutation do
 
   defp restore(plan, trigger) do
     module = plan.module
-    calls = take_call_count(plan)
+
+    calls =
+      case take_call_count(plan) do
+        {:ok, count} -> count
+        {:error, _reason} = error -> error
+      end
 
     {action, purge} =
       if loaded_md5(module) == plan.original_md5 do
@@ -562,9 +591,11 @@ defmodule AshGraphLaw.Mutation do
     if :code.soft_purge(module) do
       true
     else
-      # SLEEP-CLASS: POLL-STEP (bounded: 40 retries x 25ms ~= 1s; observable: :code.soft_purge/1 returning true, i.e. no process still running old code)
-      Process.sleep(25)
-      soft_purge(module, retries - 1)
+      # Bounded 25ms poll-step wait until :code.soft_purge/1 returns true.
+      receive do
+      after
+        25 -> soft_purge(module, retries - 1)
+      end
     end
   end
 
@@ -577,9 +608,10 @@ defmodule AshGraphLaw.Mutation do
   defp trigger_name(name) when is_atom(name), do: name
 
   defp enable_call_count(plan) do
-    :erlang.trace_pattern({plan.module, plan.function, plan.arity}, true, [:call_count]) > 0
+    {:ok, :erlang.trace_pattern({plan.module, plan.function, plan.arity}, true, [:call_count]) > 0}
   rescue
-    _exception -> false
+    exception ->
+      {:error, {:call_count_enable_failed, exception.__struct__, Exception.message(exception)}}
   end
 
   defp take_call_count(plan) do
@@ -592,9 +624,10 @@ defmodule AshGraphLaw.Mutation do
       end
 
     _ = :erlang.trace_pattern(mfa, false, [:call_count])
-    count
+    {:ok, count}
   rescue
-    _exception -> nil
+    exception ->
+      {:error, {:call_count_take_failed, exception.__struct__, Exception.message(exception)}}
   end
 
   @doc "True when the loaded `module` is exactly its on-disk BEAM with no old code."
@@ -747,6 +780,7 @@ defmodule AshGraphLaw.Mutation do
   end
 
   defp call_note(0), do: " (the mutated function never ran)"
+  defp call_note({:error, reason}), do: " (call count error: #{inspect(reason, limit: 10)})"
   defp call_note(_calls), do: ""
 
   defp describe({:ok, %{total: total, failures: failures}}), do: "#{total} test(s), #{failures} failure(s)"

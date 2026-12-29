@@ -1,0 +1,25 @@
+{
+  "name": "graphlaw-shapes_import",
+  "description": "Import JSON Schema or LinkML back to SHACL shapes. Authority boundary: served by the digest-pinned graphlaw.wasm host, SELECT/CONSTRUCT only - it derives and validates, never authorizes, never carries DO.",
+  "version": "26.12.29",
+  "skills": [
+    {
+      "id": "graphlaw.shapes_import.import",
+      "name": "GraphLaw shapes_import",
+      "description": "Import JSON Schema or LinkML back to SHACL shapes.",
+      "tags": [
+        "graphlaw",
+        "a2a-v1.0",
+        "select-construct-only",
+        "shapes_import"
+      ]
+    }
+  ],
+  "supportedInterfaces": [
+    {
+      "url": "https://graphlaw.dev/registry#op/shapes_import",
+      "protocolBinding": "HTTP+JSON",
+      "protocolVersion": "1.0"
+    }
+  ]
+}

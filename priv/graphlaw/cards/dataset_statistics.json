@@ -1,0 +1,25 @@
+{
+  "name": "graphlaw-dataset_statistics",
+  "description": "Term, subject, predicate, object and graph statistics of a dataset. Authority boundary: served by the digest-pinned graphlaw.wasm host, SELECT/CONSTRUCT only - it derives and validates, never authorizes, never carries DO.",
+  "version": "26.12.29",
+  "skills": [
+    {
+      "id": "graphlaw.dataset_statistics.summarize",
+      "name": "GraphLaw dataset_statistics",
+      "description": "Term, subject, predicate, object and graph statistics of a dataset.",
+      "tags": [
+        "graphlaw",
+        "a2a-v1.0",
+        "select-construct-only",
+        "dataset_statistics"
+      ]
+    }
+  ],
+  "supportedInterfaces": [
+    {
+      "url": "https://graphlaw.dev/registry#op/dataset_statistics",
+      "protocolBinding": "HTTP+JSON",
+      "protocolVersion": "1.0"
+    }
+  ]
+}

@@ -134,6 +134,7 @@ defmodule AshGraphLaw.Test.CapabilityCase do
   def expected_code("UnverifiedLeaseRefused"), do: :lease_refused
   def expected_code("PolicyRefused"), do: :policy_refused
   def expected_code("ResourceLimit"), do: :resource_limit
+  def expected_code(_other_engine_code), do: :engine_refused
 
   @doc """
   Positive control shared by every op: the typed result is a struct of `result_module(op)` whose

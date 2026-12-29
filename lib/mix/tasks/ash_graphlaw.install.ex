@@ -22,7 +22,7 @@ if Code.ensure_loaded?(Igniter) do
     def igniter(igniter) do
       base =
         igniter
-        |> Igniter.Project.Deps.add_dep({:wasmex, "~> 0.15"})
+        |> Igniter.Project.Deps.add_dep({:wasmex, ">= 0.15.1 and < 0.19.0"})
         |> Igniter.Project.Formatter.import_dep(:ash_graphlaw)
         |> Igniter.Project.Formatter.add_formatter_plugin(AshGraphLaw.Formatter)
 

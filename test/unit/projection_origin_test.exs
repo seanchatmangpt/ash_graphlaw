@@ -77,12 +77,12 @@ defmodule AshGraphLaw.Projection.OriginTest do
       assert {:ok, _} = Jason.encode(map)
     end
 
-    test "digest is stable across runs and is sha256-prefixed" do
+    test "digest is stable across runs and is full 128-hex sha512-prefixed (ABI v2)" do
       a = changeset("stable") |> Default.origin() |> Origin.digest()
       b = changeset("stable") |> Default.origin() |> Origin.digest()
 
       assert a == b
-      assert a =~ ~r/\Asha256:[0-9a-f]{64}\z/
+      assert a =~ ~r/\Asha512:[0-9a-f]{128}\z/
     end
 
     test "digest moves when the projected text moves" do

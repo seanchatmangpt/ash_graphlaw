@@ -16,7 +16,7 @@ defmodule AshGraphLaw.Capability.DuckDB do
   `[:ash_graphlaw, :capability, ...]` telemetry span, and decodes the response.
 
   `compact_rows/2` provides deterministic in-process compaction and receipt generation
-  (SHA-256 canonical digest) for offline/unit verification.
+  (SHA-512 canonical digest) for offline/unit verification.
   """
 
   @behaviour AshGraphLaw.Capability
@@ -68,7 +68,7 @@ defmodule AshGraphLaw.Capability.DuckDB do
       nullable: false,
       doc: "Digest algorithm for the compaction receipt (\"sha256\" or \"sha512\").",
       enum: ["sha256", "sha512"],
-      default: "sha256"
+      default: "sha512"
     }
   ]
 
@@ -199,11 +199,11 @@ defmodule AshGraphLaw.Capability.DuckDB do
 
   @doc """
   Deterministically compacts a list of row maps into sorted `[subject, predicate, object]`
-  RDF facts with a SHA-256 receipt.
+  RDF facts with a SHA-512 receipt.
 
   Options:
   - `:namespace` — base IRI prefix (default `"urn:graphlaw:duckdb:"`)
-  - `:digest_algorithm` — `"sha256"` (default)
+  - `:digest_algorithm` — `"sha512"` (default)
   """
   @spec compact_rows([map()], keyword()) :: {:ok, t()} | {:error, Refusal.t()}
   def compact_rows(rows, opts \\ [])
@@ -224,12 +224,12 @@ defmodule AshGraphLaw.Capability.DuckDB do
         |> Enum.sort()
 
       canonical_payload = Jason.encode!(facts)
-      digest_hex = :crypto.hash(:sha256, canonical_payload) |> Base.encode16(case: :lower)
+      digest_hex = :crypto.hash(:sha512, canonical_payload) |> Base.encode16(case: :lower)
 
       receipt = %{
-        "algorithm" => "sha256",
-        "digest" => "sha256:#{digest_hex}",
-        "standing" => "ALIVE",
+        "algorithm" => "sha512",
+        "digest" => "sha512:#{digest_hex}",
+        "standing" => "PHASE0_COMPACTED",
         "row_count" => length(rows),
         "fact_count" => length(facts)
       }

@@ -18,7 +18,7 @@ defmodule AshGraphLaw.Result.Sparql do
   - `:value` (`boolean`): ASK result.
 
   `:kind` names the response variant selected by the wire field `kind`:
-  `:solutions`,`:graph`,`:boolean`, or `{:unknown, tag}` for a variant this
+  `:solutions`, `:graph`, `:boolean`, or `{:unknown, tag}` for a variant this
   library version does not know.
 
   `:raw` is the entire decoded response map (including `"ok"`), so `from_map(m).raw == m` for every

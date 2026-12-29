@@ -60,7 +60,7 @@ defmodule AshGraphLaw.Parity do
   @json AshGraphLaw.Capability.CanonicalJSON
   @helper_modules ~w(Registry API CanonicalJSON Coerce Decode Limits)
   # Off-table ABI ops (such as DuckDB) dispatch inside graphlaw-wasm without joining the hashed
-  # 14-op registry table (see priv/graphlaw/capability-registry.json and V2611-569). P5 still
+  # 39-op registry table (see priv/graphlaw/capability-registry.json and V2611-569). P5 still
   # verifies they export the AshGraphLaw.Capability callbacks without requiring Registry.names/0.
   @off_table_ops ~w(DuckDB)
   @host_opts [:wasm_path, :bytes, :expected_sha256, :fuel, :timeout_ms]
@@ -91,11 +91,21 @@ defmodule AshGraphLaw.Parity do
 
   @doc "Every check id, in report order."
   @spec check_ids() :: [String.t()]
-  def check_ids, do: Enum.map(@checks, &elem(&1, 0))
+  def check_ids do
+    Enum.map(@checks, fn
+      {id, _title, _term} when is_binary(id) and byte_size(id) > 0 -> id
+    end)
+  end
 
   @doc "`{id, title}` for every check, in report order."
   @spec checks() :: [{String.t(), String.t()}]
-  def checks, do: Enum.map(@checks, fn {id, title, _term} -> {id, title} end)
+  def checks do
+    Enum.map(@checks, fn
+      {id, title, _term}
+      when is_binary(id) and byte_size(id) > 0 and is_binary(title) and byte_size(title) > 0 ->
+        {id, title}
+    end)
+  end
 
   # True when `live` is a list equal to `expected`, element for element and in order. The comparison
   # behind P1 and P2; public only so the mutation court can attack it.
@@ -252,34 +262,43 @@ defmodule AshGraphLaw.Parity do
   end
 
   defp p3(reg, live) do
-    computed = computed_surface_digest(live)
+    {computed_ok?, computed_value, computed_error} =
+      case computed_surface_digest(live) do
+        {:ok, digest} -> {same_digest?(digest, reg.surface_digest), digest, nil}
+        {:error, reason} -> {false, nil, reason}
+      end
+
     live_surface = Map.get(live, "surface_sha512") || Map.get(live, "surface_sha256")
     live_registry = Map.get(live, "registry_sha512") || Map.get(live, "registry_sha256")
     live_schema = Map.get(live, "registry_schema")
 
     parts = [
-      {"computed_surface_sha512", same_digest?(computed, reg.surface_digest)},
+      {"computed_surface_sha512", computed_ok?},
       {"live_surface_sha512", live_surface == nil or same_digest?(live_surface, reg.surface_digest)},
       {"live_registry_sha512", live_registry == nil or same_digest?(live_registry, reg.digest)},
       {"live_registry_schema", live_schema == nil or same_digest?(live_schema, reg.schema)}
     ]
 
-    evidence = %{
-      "expected_surface_sha512" => reg.surface_digest,
-      "computed_surface_sha512" => computed,
-      "live_surface_sha512" => live_surface,
-      "expected_registry_sha512" => reg.digest,
-      "live_registry_sha512" => if(live_registry == nil, do: "UNKNOWN", else: live_registry),
-      "mismatched" => for({name, false} <- parts, do: name)
-    }
+    evidence =
+      %{
+        "expected_surface_sha512" => reg.surface_digest,
+        "computed_surface_sha512" => computed_value,
+        "live_surface_sha512" => live_surface,
+        "expected_registry_sha512" => reg.digest,
+        "live_registry_sha512" => if(live_registry == nil, do: "UNKNOWN", else: live_registry),
+        "mismatched" => for({name, false} <- parts, do: name)
+      }
+      |> then(fn map ->
+        if computed_error, do: Map.put(map, "computed_surface_error", computed_error), else: map
+      end)
 
     verdict(Enum.all?(parts, &elem(&1, 1)), evidence)
   end
 
   defp computed_surface_digest(live) do
-    apply(@json, :surface_digest, [live])
+    {:ok, apply(@json, :surface_digest, [live])}
   rescue
-    _ -> nil
+    error -> {:error, Exception.message(error)}
   end
 
   # ---------------------------------------------------------------------------
@@ -316,9 +335,9 @@ defmodule AshGraphLaw.Parity do
   defp api_problems(name) do
     Code.ensure_loaded(@api)
 
-    for {fun, arity} <- [{String.to_atom(name), 2}, {String.to_atom(name <> "!"), 2}],
-        not function_exported?(@api, fun, arity) do
-      "#{inspect(@api)} does not export #{fun}/#{arity}"
+    for {fun_name, arity} <- [{name, 2}, {name <> "!", 2}],
+        not api_exported?(fun_name, arity) do
+      "#{inspect(@api)} does not export #{fun_name}/#{arity}"
     end
   end
 
@@ -408,8 +427,16 @@ defmodule AshGraphLaw.Parity do
           ["no typed module"]
       end
 
-    api = if function_exported?(@api, String.to_atom(name), 2), do: [], else: ["no API function"]
+    api = if api_exported?(name, 2), do: [], else: ["no API function"]
     typed ++ api
+  end
+
+  defp api_exported?(fun_name, arity) when is_binary(fun_name) do
+    Code.ensure_loaded(@api)
+    fun = String.to_existing_atom(fun_name)
+    function_exported?(@api, fun, arity)
+  rescue
+    ArgumentError -> false
   end
 
   # ---------------------------------------------------------------------------
@@ -624,7 +651,13 @@ defmodule AshGraphLaw.Parity do
 
   # The ontology release tag: `gac:graphlawVersion "x.y.z"` in the vendored registry ontology.
   defp ontology_release_tag(raw) do
-    case Regex.run(~r/gac:graphlawVersion\s+"([^"]+)"/, raw) do
+    uncommented =
+      raw
+      |> String.split(~r/\r?\n/)
+      |> Enum.reject(&String.starts_with?(String.trim_leading(&1), "#"))
+      |> Enum.join("\n")
+
+    case Regex.run(~r/gac:graphlawVersion\s+"([^"]+)"/, uncommented) do
       [_, version] -> version
       _ -> nil
     end

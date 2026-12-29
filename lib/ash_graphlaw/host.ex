@@ -137,6 +137,7 @@ defmodule AshGraphLaw.Host do
           wasm_path: String.t(),
           bytes: binary(),
           expected_sha256: String.t() | :unpinned,
+          expected_sha512: String.t() | :unpinned,
           fuel: pos_integer(),
           memory_limit_bytes: pos_integer(),
           recycle_bytes: pos_integer(),
@@ -160,7 +161,7 @@ defmodule AshGraphLaw.Host do
 
   Options: `:name` (default `#{inspect(__MODULE__)}`; `nil` for an unnamed pool
   member), `:wasm_path`, `:bytes` (engine bytes instead of a file),
-  `:expected_sha256` (`:unpinned` opts out of the pin), `:fuel`,
+  `:expected_sha256` (`:unpinned` opts out of the pin), `:expected_sha512` (`:unpinned` opts out of the SHA-512 pin), `:fuel`,
   `:memory_limit_bytes`, `:recycle_bytes`, `:max_queue`, `:timeout_ms`, and
   `:registry` (a duplicate-key `Registry` the host joins under `:members` while
   available and under `:unavailable` otherwise), `:max_response_bytes`,
@@ -212,7 +213,7 @@ defmodule AshGraphLaw.Host do
     :exit, _ -> false
   end
 
-  @doc "`%{wasm_sha256, path, recycles}` for a loaded host, or the typed refusal."
+  @doc "`%{wasm_sha256, wasm_sha512, path, recycles}` for a loaded host, or the typed refusal."
   @spec info(server(), timeout()) :: {:ok, map()} | {:error, Refusal.t()}
   def info(server \\ __MODULE__, timeout \\ 5_000), do: call_simple(server, :info, timeout)
 
@@ -231,6 +232,7 @@ defmodule AshGraphLaw.Host do
   @doc """
   Deprecated compatibility alias for `sha512_digest/1`.
   """
+  @deprecated "Use sha512_digest/1 (ABI v2 full 128-hex lowercase sha512:)"
   @spec b3sum_digest(binary()) :: String.t()
   def b3sum_digest(data) when is_binary(data), do: sha512_digest(data)
 
@@ -247,11 +249,24 @@ defmodule AshGraphLaw.Host do
   defp op_of(request), do: Map.get(request, "op") || Map.get(request, :op)
 
   defp shed(server, max_queue) do
-    with pid when is_pid(pid) <- GenServer.whereis(server),
-         {:message_queue_len, len} when len >= max_queue <- Process.info(pid, :message_queue_len) do
-      {:error, Refusal.new(:saturated, "host mailbox holds #{len} messages", %{queue: len, max_queue: max_queue})}
-    else
-      _ -> {:ok, server}
+    case GenServer.whereis(server) do
+      pid when is_pid(pid) ->
+        case Process.info(pid, :message_queue_len) do
+          {:message_queue_len, len} when len >= max_queue ->
+            {:error, Refusal.new(:saturated, "host mailbox holds #{len} messages", %{queue: len, max_queue: max_queue})}
+
+          {:message_queue_len, _len} ->
+            {:ok, server}
+
+          nil ->
+            {:ok, server}
+        end
+
+      nil ->
+        {:ok, server}
+
+      {_name, _node} ->
+        {:ok, server}
     end
   end
 
@@ -284,7 +299,7 @@ defmodule AshGraphLaw.Host do
   def handle_call(_message, _from, %{status: {:unavailable, refusal}} = state), do: {:reply, {:error, refusal}, state}
 
   def handle_call(:info, _from, state) do
-    {:reply, {:ok, Map.take(state, [:wasm_sha256, :path, :recycles])}, state}
+    {:reply, {:ok, Map.take(state, [:wasm_sha256, :wasm_sha512, :path, :recycles])}, state}
   end
 
   def handle_call(:memory_size, _from, %{store: store, memory: memory} = state) do
@@ -382,16 +397,24 @@ defmodule AshGraphLaw.Host do
 
   defp load(opts) do
     path = WasmConfig.wasm_path(opts)
-    expected = WasmConfig.expected_sha256(opts)
+    expected_256 = WasmConfig.expected_sha256(opts)
+    expected_512 = resolve_expected_sha512(opts, expected_256)
 
     with {:ok, bytes} <- read_bytes(path, opts),
-         :ok <- require_pin(expected),
-         {:ok, admitted} <- EngineLoad.admit(bytes, expected_sha256: expected, fuel?: true) do
+         :ok <- require_pin(expected_256),
+         :ok <- require_pin(expected_512),
+         {:ok, admitted} <-
+           EngineLoad.admit(bytes,
+             expected_sha256: expected_256,
+             expected_sha512: expected_512,
+             fuel?: true
+           ) do
       state = %{
         status: :loaded,
         path: path,
         opts: opts,
         wasm_sha256: admitted.wasm_sha256,
+        wasm_sha512: admitted.wasm_sha512,
         engine: admitted.engine,
         module: admitted.module,
         initialize?: Map.has_key?(admitted.exports, "_initialize"),
@@ -400,6 +423,19 @@ defmodule AshGraphLaw.Host do
       }
 
       instantiate(state)
+    end
+  end
+
+  defp resolve_expected_sha512(opts, expected_256) do
+    cond do
+      Keyword.has_key?(opts, :expected_sha512) ->
+        Keyword.fetch!(opts, :expected_sha512)
+
+      Keyword.has_key?(opts, :expected_sha256) or expected_256 == :unpinned ->
+        :unpinned
+
+      true ->
+        WasmConfig.expected_sha512(opts)
     end
   end
 
@@ -417,9 +453,13 @@ defmodule AshGraphLaw.Host do
   end
 
   defp read_file(path) do
-    case File.read(path) do
-      {:ok, bytes} ->
-        {:ok, bytes}
+    with {:ok, %File.Stat{type: :regular}} <- File.lstat(path),
+         {:ok, bytes} <- File.read(path) do
+      {:ok, bytes}
+    else
+      {:ok, %File.Stat{type: type}} ->
+        {:error,
+         Refusal.new(:wasm_unreadable, "cannot read #{path}: non-regular file (#{type})", %{path: path, type: type})}
 
       {:error, :enoent} ->
         {:error, Refusal.new(:wasm_not_vendored, "no engine at #{path}; run `mix ash_graphlaw.vendor`", %{path: path})}

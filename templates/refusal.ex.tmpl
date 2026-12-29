@@ -115,6 +115,8 @@ defmodule AshGraphLaw.Refusal do
     # DuckDB substrate failure (graphlaw src/duckdb_op.rs, RefusalKind::DuckDb, docs/refusals.md
     # `DuckDb` row): typed diagnostic refusal of the refused_structure family.
     "DuckDb" => :engine_refused,
+    # Bounded N3 closure fuse report (graphlaw src/abi.rs, RefusalKind::Fuse).
+    "Fuse" => :engine_refused,
     # Generic engine refusal; the engine kind is carried separately in `details.kind`.
     "Refused" => :engine_refused
   }
@@ -122,7 +124,7 @@ defmodule AshGraphLaw.Refusal do
   # Engine `RefusalKind` variants (graphlaw src/dialect.rs). The engine reports a generic refusal
   # as `details.code "Refused"` plus its kind, so a known kind without a table code is
   # `:engine_refused`; an unknown kind is a future variant and stays `:engine_unclassified`.
-  @engine_kinds ~w(NotSemanticContent Ambiguous EngineRejected Unsupported ResourceLimit)
+  @engine_kinds ~w(NotSemanticContent Ambiguous EngineRejected Unsupported ResourceLimit TierMismatch DuckDb BareSql Fuse ShaclJs)
 
   for {engine_name, code} <- @engine_codes, code not in @codes do
     raise CompileError,

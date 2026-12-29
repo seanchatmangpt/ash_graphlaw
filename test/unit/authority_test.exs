@@ -125,7 +125,7 @@ defmodule AshGraphLaw.AuthorityTest do
 
       assert %{ceiling: :select, lease_id: "L-42", key_id: key_id, lease_digest: digest} = identity
       assert key_id == signed["attestation"]["key_id"]
-      assert digest =~ ~r/\A[0-9a-f]{64}\z/
+      assert digest =~ ~r/\A[0-9a-f]{128}\z/
       assert Authority.identity(%{signed_lease: signed}) == identity
     end
 

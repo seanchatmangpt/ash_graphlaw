@@ -115,7 +115,7 @@ defmodule AshGraphLaw.CgapBridgeTest do
     end
 
     test "enforces 16 MiB GPU crossover and 4..=64 chunk small-batch eligibility" do
-      crossover = CgapBridge.blake3_gpu_crossover_bytes()
+      crossover = CgapBridge.sha512_gpu_crossover_bytes()
       assert crossover == 16 * 1024 * 1024
       refute CgapBridge.should_dispatch_gpu?(crossover - 1)
       assert CgapBridge.should_dispatch_gpu?(crossover)
@@ -125,6 +125,31 @@ defmodule AshGraphLaw.CgapBridgeTest do
       refute CgapBridge.small_batch_eligible?(5 * 1024)
       assert CgapBridge.small_batch_eligible?(64 * 1024)
       refute CgapBridge.small_batch_eligible?(68 * 1024)
+    end
+
+    test "validate_sha512_digest/1 accepts 128-hex lowercase sha512: and refuses invalid digests (0xE820)" do
+      valid = CgapBridge.sha512_digest("abc")
+      assert :ok == CgapBridge.validate_sha512_digest(valid)
+
+      assert {:error, {:refusal, 0xE820, _}} =
+               CgapBridge.validate_sha512_digest("sha256:" <> String.duplicate("a", 64))
+
+      assert {:error, {:refusal, 0xE820, _}} =
+               CgapBridge.validate_sha512_digest("sha512:" <> String.duplicate("a", 64))
+
+      assert {:error, {:refusal, 0xE820, _}} =
+               CgapBridge.validate_sha512_digest("sha512:" <> String.duplicate("A", 128))
+
+      assert {:error, {:refusal, 0xE820, _}} = CgapBridge.validate_sha512_digest(nil)
+    end
+
+    test "verify_sha512_digest/2 verifies matching payload and refuses tampered payload (0xE820)" do
+      digest = CgapBridge.sha512_digest("cgap-payload")
+      assert :ok == CgapBridge.verify_sha512_digest("cgap-payload", digest)
+      assert {:error, {:refusal, 0xE820, _}} = CgapBridge.verify_sha512_digest("tampered", digest)
+
+      assert {:error, {:refusal, 0xE820, _}} =
+               CgapBridge.verify_sha512_digest("cgap-payload", "sha512:" <> String.duplicate("0", 64))
     end
   end
 

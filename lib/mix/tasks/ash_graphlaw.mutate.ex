@@ -138,18 +138,27 @@ defmodule Mix.Tasks.AshGraphlaw.Mutate do
 
   # One baseline per distinct killer file set, computed only for mutations whose target resolves.
   defp baseline_for(mutation, cache) do
-    with {:ok, files, _missing} <- Mutation.resolve_killers(mutation),
-         {:ok, _plan} <- Mutation.prepare(mutation) do
-      case Map.fetch(cache, files) do
-        {:ok, baseline} ->
-          {[baseline: baseline], cache}
+    case Mutation.resolve_killers(mutation) do
+      {:ok, files, _missing} -> baseline_if_prepared(mutation, files, cache)
+      {:error, %{code: _code, detail: _detail}} -> {[], cache}
+    end
+  end
 
-        :error ->
-          baseline = Mutation.baseline(files)
-          {[baseline: baseline], Map.put(cache, files, baseline)}
-      end
-    else
-      _blocked -> {[], cache}
+  defp baseline_if_prepared(mutation, files, cache) do
+    case Mutation.prepare(mutation) do
+      {:ok, _plan} -> fetch_or_compute_baseline(files, cache)
+      {:error, %{code: _code, detail: _detail}} -> {[], cache}
+    end
+  end
+
+  defp fetch_or_compute_baseline(files, cache) do
+    case Map.fetch(cache, files) do
+      {:ok, baseline} ->
+        {[baseline: baseline], cache}
+
+      :error ->
+        baseline = Mutation.baseline(files)
+        {[baseline: baseline], Map.put(cache, files, baseline)}
     end
   end
 

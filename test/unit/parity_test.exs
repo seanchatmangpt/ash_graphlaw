@@ -71,12 +71,12 @@ defmodule AshGraphLaw.ParityTest do
       refute report["standing"] == "ALIVE"
     end
 
-    test "an engine older than v26.10.28 (no registry fields) reports registry_blake3 UNKNOWN, not drift" do
+    test "an engine older than v26.10.28 (no registry fields) reports registry_sha512 UNKNOWN, not drift" do
       report = :legacy |> run_variant() |> report_of()
       p3 = Enum.find(report["checks"], &(&1["id"] == "P3"))
 
       assert p3["status"] == "pass"
-      assert p3["evidence"]["live_registry_blake3"] == "UNKNOWN"
+      assert p3["evidence"]["live_registry_sha512"] == "UNKNOWN"
     end
   end
 
@@ -121,8 +121,8 @@ defmodule AshGraphLaw.ParityTest do
   end
 
   describe "R3: the release-pin identity (library == manifest == ontology tag)" do
-    @manifest_version_pattern ~s("graphlaw_version": "26.11.25")
-    @ontology_tag_pattern "gac:graphlawVersion \"26.11.25\""
+    @manifest_version_pattern ~s("graphlaw_version": "26.12.29")
+    @ontology_tag_pattern "gac:graphlawVersion \"26.12.29\""
 
     defp copied(dir, src, name) do
       dst = Path.join(dir, name)

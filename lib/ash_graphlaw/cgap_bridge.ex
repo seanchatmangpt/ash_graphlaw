@@ -60,7 +60,8 @@ defmodule AshGraphLaw.CgapBridge do
   def load_pccf_verifier_wasm do
     path = pccf_verifier_wasm_path()
 
-    with {:ok, bytes} <- File.read(path),
+    with :ok <- ensure_regular_file(path),
+         {:ok, bytes} <- File.read(path),
          {:ok, store} <- Wasmex.Store.new(),
          {:ok, module} <- Wasmex.Module.compile(store, bytes) do
       {:ok,
@@ -69,11 +70,21 @@ defmodule AshGraphLaw.CgapBridge do
          bytes: bytes,
          byte_size: byte_size(bytes),
          sha256: :crypto.hash(:sha256, bytes) |> Base.encode16(case: :lower),
+         sha512: "sha512:" <> (:crypto.hash(:sha512, bytes) |> Base.encode16(case: :lower)),
          store: store,
          module: module,
          imports: Wasmex.Module.imports(module),
          exports: Wasmex.Module.exports(module)
        }}
+    end
+  end
+
+  defp ensure_regular_file(path) do
+    case File.lstat(path) do
+      {:ok, %File.Stat{type: :regular}} -> :ok
+      {:ok, %File.Stat{type: :symlink}} -> {:error, {:symlink_rejected, path}}
+      {:ok, %File.Stat{type: type}} -> {:error, {:non_regular_file, type, path}}
+      {:error, _reason} = err -> err
     end
   end
 
@@ -124,16 +135,13 @@ defmodule AshGraphLaw.CgapBridge do
     {:ok, <<prefix::binary, digest::binary, @pccf_magic::binary, bulletproof::binary>>}
   end
 
-  def seal_pccf_envelope(bytes) when is_binary(bytes) do
-    got = byte_size(bytes)
-    {:error, {:pccf_r01_bad_length, got, "PCCF-R01 BadLength got=#{got} want=#{@pccf_len}"}}
-  end
+  def seal_pccf_envelope(bytes) when is_binary(bytes), do: pccf_bad_length_error(bytes)
 
   @doc """
   Verifies and parses a 736-byte PCCf hot-path envelope.
 
   Enforces exact 736-byte length (`PCCF-R01`), magic header `PCCF0001` at bytes
-  56..64 (`PCCF-R02`), and canonical BLAKE3 digest at bytes 24..56 (`PCCF-R03`).
+  56..64 (`PCCF-R02`), and canonical 32-byte SHA-256 digest at bytes 24..56 (`PCCF-R03`).
   """
   @spec verify_pccf_envelope(binary()) ::
           {:ok, map()}
@@ -163,7 +171,9 @@ defmodule AshGraphLaw.CgapBridge do
     end
   end
 
-  def verify_pccf_envelope(bytes) when is_binary(bytes) do
+  def verify_pccf_envelope(bytes) when is_binary(bytes), do: pccf_bad_length_error(bytes)
+
+  defp pccf_bad_length_error(bytes) do
     got = byte_size(bytes)
     {:error, {:pccf_r01_bad_length, got, "PCCF-R01 BadLength got=#{got} want=#{@pccf_len}"}}
   end
@@ -191,32 +201,65 @@ defmodule AshGraphLaw.CgapBridge do
   # 2. ABI v2 SHA-512 digest + dispatch boundary
   # ---------------------------------------------------------------------------
 
-  @blake3_chunk_len 1024
-  @blake3_gpu_crossover_bytes 16 * 1024 * 1024
+  @sha512_chunk_len 1024
+  @gpu_crossover_bytes 16 * 1024 * 1024
+  @sha512_prefix "sha512:"
+  @sha512_prefixed_len 135
 
   @doc "GPU dispatch crossover threshold in bytes (16 MiB)."
-  @spec blake3_gpu_crossover_bytes() :: pos_integer()
-  def blake3_gpu_crossover_bytes, do: @blake3_gpu_crossover_bytes
+  @spec sha512_gpu_crossover_bytes() :: pos_integer()
+  def sha512_gpu_crossover_bytes, do: @gpu_crossover_bytes
 
   @doc "Returns `true` when `payload_len >= 16 MiB` (GPU crossover threshold)."
   @spec should_dispatch_gpu?(non_neg_integer()) :: boolean()
   def should_dispatch_gpu?(payload_len) when is_integer(payload_len) and payload_len >= 0 do
-    payload_len >= @blake3_gpu_crossover_bytes
+    payload_len >= @gpu_crossover_bytes
   end
 
   @doc "Returns `true` for 4..=64 whole 1 KiB chunks with chunk count divisible by 4."
   @spec small_batch_eligible?(non_neg_integer()) :: boolean()
   def small_batch_eligible?(len) when is_integer(len) and len >= 0 do
-    len >= 4 * @blake3_chunk_len and
-      len <= 64 * @blake3_chunk_len and
-      rem(len, @blake3_chunk_len) == 0 and
-      rem(div(len, @blake3_chunk_len), 4) == 0
+    len >= 4 * @sha512_chunk_len and
+      len <= 64 * @sha512_chunk_len and
+      rem(len, @sha512_chunk_len) == 0 and
+      rem(div(len, @sha512_chunk_len), 4) == 0
   end
 
   @doc "Computes the ABI v2 full 128-hex lowercase `sha512:` digest of `data`."
   @spec sha512_digest(binary()) :: String.t()
   def sha512_digest(data) when is_binary(data) do
     "sha512:" <> (:crypto.hash(:sha512, data) |> Base.encode16(case: :lower))
+  end
+
+  @doc "Validates a full 128-hex lowercase `sha512:` ABI v2 digest, failing closed with `0xE820`."
+  @spec validate_sha512_digest(term()) :: :ok | {:error, {:refusal, 0xE820, String.t()}}
+  def validate_sha512_digest(digest) do
+    cond do
+      not is_binary(digest) or not String.starts_with?(digest, @sha512_prefix) ->
+        {:error, {:refusal, 0xE820, "digest must start with sha512: (ABI v2)"}}
+
+      byte_size(digest) != @sha512_prefixed_len ->
+        {:error, {:refusal, 0xE820, "digest must be 128 lowercase hex characters after sha512:"}}
+
+      true ->
+        <<"sha512:", hex::binary-size(128)>> = digest
+
+        if Enum.all?(:binary.bin_to_list(hex), fn c ->
+             (c >= ?0 and c <= ?9) or (c >= ?a and c <= ?f)
+           end) do
+          AshGraphLaw.DigestV2.validate_sha512_prefixed(digest)
+        else
+          {:error, {:refusal, 0xE820, "digest must be 128 lowercase hex characters after sha512:"}}
+        end
+    end
+  end
+
+  @doc "Verifies `data` against a full 128-hex lowercase `sha512:` ABI v2 digest, failing closed with `0xE820`."
+  @spec verify_sha512_digest(term(), term()) :: :ok | {:error, {:refusal, 0xE820, String.t() | atom()}}
+  def verify_sha512_digest(data, expected_digest) do
+    with :ok <- AshGraphLaw.DigestV2.validate_sha512_prefixed(expected_digest) do
+      AshGraphLaw.DigestV2.verify_digest(data, expected_digest)
+    end
   end
 
   # ---------------------------------------------------------------------------
@@ -304,7 +347,7 @@ defmodule AshGraphLaw.CgapBridge do
       not valid_p28_attestation?(p28_magic, p28_version, att_flags, ceiling_cents, upstream_receipt) ->
         {:error, {@cgap_err_p28_spoliation, :p28_spoliation}}
 
-      :crypto.hash(:sha256, payload) != oabi_digest ->
+      not :crypto.hash_equals(:crypto.hash(:sha256, payload), oabi_digest) ->
         {:error, {@cgap_err_oabi_mismatch, :oabi_digest_mismatch}}
 
       true ->

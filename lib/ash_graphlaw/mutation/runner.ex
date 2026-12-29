@@ -154,26 +154,43 @@ defmodule AshGraphLaw.Mutation.Runner do
   end
 
   defp no_loaded_conflict(file, test_root) do
-    with {:ok, source} <- File.read(file),
-         {:ok, ast} <- Code.string_to_quoted(source, file: file) do
-      ast
-      |> defined_modules()
-      |> Enum.find_value(:ok, fn module -> conflict(module, test_root) end)
-    else
-      # Unreadable or unparsable: let the compiler report it as the run error it is.
-      _ -> :ok
+    # Fail closed on unreadable or unparsable files so unverified code is never compiled.
+    case File.read(file) do
+      {:ok, source} ->
+        case Code.string_to_quoted(source, file: file) do
+          {:ok, ast} ->
+            ast
+            |> defined_modules()
+            |> Enum.find_value(:ok, fn module -> conflict(module, test_root) end)
+
+          {:error, parse_error} ->
+            {:error, {:unparsable_file, file, parse_error}}
+        end
+
+      {:error, read_error} ->
+        {:error, {:unreadable_file, file, read_error}}
     end
   end
 
   defp conflict(module, test_root) do
     # ensure_loaded, not is_loaded: a lib module the VM has not touched yet is still on the code path
     # and would be silently replaced.
-    with true <- Code.ensure_loaded?(module),
-         source when is_list(source) <- module.module_info(:compile)[:source],
-         false <- String.starts_with?(Path.expand(to_string(source)), test_root <> "/") do
-      {:error, {:module_conflict, module, to_string(source)}}
+    if Code.ensure_loaded?(module) do
+      source = module.module_info(:compile)[:source]
+
+      if is_list(source) do
+        source_str = to_string(source)
+
+        if String.starts_with?(Path.expand(source_str), test_root <> "/") do
+          nil
+        else
+          {:error, {:module_conflict, module, source_str}}
+        end
+      else
+        nil
+      end
     else
-      _ -> nil
+      nil
     end
   end
 

@@ -7,9 +7,9 @@ defmodule AshGraphLaw.Capability.Registry do
   @moduledoc ~S"""
   The GraphLaw capability registry as compile-time literals.
 
-  Generated from the registry `graphlaw.capability-registry/1` (GraphLaw `26.11.25`, ABI
+  Generated from the registry `graphlaw.capability-registry/1` (GraphLaw `26.12.29`, ABI
   `1`). `digest/0` is the registry's own `registry_sha512`; `surface_digest/0` is the
-  SHA-256 over the canonical surface document (ABI version, op names, dialect names) that a live
+  SHA-512 over the canonical surface document (ABI version, op names, dialect names) that a live
   engine's `capabilities` response can be compared against.
 
   All maps use atom keys. A field map has the keys `:name :order :type :required :nullable :doc
@@ -69,13 +69,13 @@ defmodule AshGraphLaw.Capability.Registry do
         }
 
   @schema "graphlaw.capability-registry/1"
-  @graphlaw_version "26.11.25"
+  @graphlaw_version "26.12.29"
   @abi_version 1
   # Recomputed via SHA-512 over canonical JSON of priv/graphlaw/capability-registry.json
-  # (@graphlaw_version 26.11.25 / @abi_version 1; dropping registry_blake3 for @digest, and
+  # (@graphlaw_version 26.12.29 / @abi_version 1; dropping registry_sha512 for @digest, and
   # {abi_version, ops, other_dialects, rdf_dialects} for @surface_digest).
-  @digest "sha512:a96bedb275531efe367e238205e92c06069accc6ecc1984e371d1cefdb3fd51572d502bc75705a9471e2ec0c27505161a66ee1b8524c61969056b9e6b3c3c8e2"
-  @surface_digest "sha512:c5fa7046ca88a63ab1b5ad0d2f3e13ab8ff925fd9532a795cf2875bc6fa172d3a115a88f162b82d9353987ba39ac6267e12a29d70bbf5b64cc1b9b04ffb38fa1"
+  @digest "sha512:c31e2bc13ef7d1e5e04e6481e2f459915091f879206e8c1199418d4f42172a860fcb45d3c6851052611c7d4ca4d706e6f153fa9664ae38fadce1408cc34e6e7a"
+  @surface_digest "sha512:cf9cdf23f14bf1fff7b090a8d365e8742f435b088e6f1f1ddc13cbab104760a470bc1d97e13584ce85a246d2c61c02b3cd693a02f9d397b5a0ff3a62bee83914"
 
   @names [
     "capabilities",
@@ -91,7 +91,32 @@ defmodule AshGraphLaw.Capability.Registry do
     "datalog",
     "hooks",
     "law",
-    "policy"
+    "policy",
+    "carrier_project",
+    "carrier_decode",
+    "columnar_project",
+    "columnar_read",
+    "describe",
+    "dataset_statistics",
+    "sssom_parse",
+    "sssom_serialize",
+    "imports_closure",
+    "iri",
+    "datalog_evidence",
+    "datalog_check",
+    "datalog_strata",
+    "n3_prove",
+    "n3_check",
+    "entail_report",
+    "reason_check",
+    "entail_explain",
+    "shapes_lint",
+    "shapes_profile",
+    "shapes_rules",
+    "shapes_compile",
+    "shapes_emit",
+    "shapes_import",
+    "sparql_update"
   ]
 
   @ops [
@@ -181,7 +206,7 @@ defmodule AshGraphLaw.Capability.Registry do
               type: "string",
               required: false,
               nullable: false,
-              doc: "Registry schema id; absent on engines older than v26.10.28.",
+              doc: "Registry schema id; absent on engines older than v26.9.29.",
               enum: nil,
               default: nil
             },
@@ -191,7 +216,7 @@ defmodule AshGraphLaw.Capability.Registry do
               type: "string",
               required: false,
               nullable: false,
-              doc: "Registry digest; absent on engines older than v26.10.28.",
+              doc: "Registry digest; absent on engines older than v26.9.29.",
               enum: nil,
               default: nil
             },
@@ -201,7 +226,7 @@ defmodule AshGraphLaw.Capability.Registry do
               type: "string",
               required: false,
               nullable: false,
-              doc: "Surface digest; absent on engines older than v26.10.28.",
+              doc: "Surface digest; absent on engines older than v26.9.29.",
               enum: nil,
               default: nil
             }
@@ -1136,13 +1161,13 @@ defmodule AshGraphLaw.Capability.Registry do
       ],
       refusal_kinds: ["Ambiguous", "EngineRejected", "NotSemanticContent", "ResourceLimit", "Unsupported"],
       refusal_codes: [
-        "LeaseRefused",
-        "NotAdmitted",
-        "PlanRefused",
-        "ReceiptRefused",
-        "ReceiptRequired",
         "Refused",
         "ResourceLimit",
+        "PlanRefused",
+        "ReceiptRequired",
+        "ReceiptRefused",
+        "LeaseRefused",
+        "NotAdmitted",
         "UnverifiedLeaseRefused"
       ]
     },
@@ -1231,11 +1256,2604 @@ defmodule AshGraphLaw.Capability.Registry do
         }
       ],
       refusal_kinds: ["EngineRejected", "ResourceLimit", "Unsupported"],
-      refusal_codes: ["PolicyRefused", "ResourceLimit"]
+      refusal_codes: ["ResourceLimit", "PolicyRefused"]
+    },
+    %{
+      name: "carrier_project",
+      order: 15,
+      summary: "Project YAML/JSON/TOML/Markdown source into a lossless RDF byte cover and prove the round trip.",
+      request: [
+        %{
+          name: "codec",
+          order: 1,
+          type: "string",
+          required: true,
+          nullable: false,
+          doc: "Carrier codec.",
+          enum: ["yaml", "json", "toml", "markdown"],
+          default: nil
+        },
+        %{
+          name: "text",
+          order: 2,
+          type: "string",
+          required: true,
+          nullable: false,
+          doc: "Source text.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "source",
+          order: 3,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Source label.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "max_source_bytes",
+          order: 4,
+          type: "integer",
+          required: false,
+          nullable: true,
+          doc: "Tighten the source-byte cap.",
+          enum: nil,
+          default: nil
+        }
+      ],
+      responses: [
+        %{
+          tag: nil,
+          tag_field: nil,
+          fields: [
+            %{
+              name: "codec",
+              order: 1,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "Canonical codec name.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "root",
+              order: 2,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "Cover root IRI.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "nquads",
+              order: 3,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "Cover as N-Quads.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "quads",
+              order: 4,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Quad count.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "source_bytes",
+              order: 5,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Source byte length.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "roundtrip",
+              order: 6,
+              type: "boolean",
+              required: true,
+              nullable: false,
+              doc: "Cover decoded back to the exact source bytes.",
+              enum: nil,
+              default: nil
+            }
+          ]
+        }
+      ],
+      refusal_kinds: ["EngineRejected", "ResourceLimit", "Unsupported"],
+      refusal_codes: ["ResourceLimit", "CarrierRefused", "CarrierUnsupportedCodec"]
+    },
+    %{
+      name: "carrier_decode",
+      order: 16,
+      summary: "Reconstruct source bytes from a carrier cover.",
+      request: [
+        %{
+          name: "codec",
+          order: 1,
+          type: "string",
+          required: true,
+          nullable: false,
+          doc: "Carrier codec.",
+          enum: ["yaml", "json", "toml", "markdown"],
+          default: nil
+        },
+        %{
+          name: "root",
+          order: 2,
+          type: "string",
+          required: true,
+          nullable: false,
+          doc: "Cover root IRI.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "data",
+          order: 3,
+          type: "data_spec",
+          required: true,
+          nullable: false,
+          doc: "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted.",
+          enum: nil,
+          default: nil
+        }
+      ],
+      responses: [
+        %{
+          tag: nil,
+          tag_field: nil,
+          fields: [
+            %{
+              name: "codec",
+              order: 1,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "Canonical codec name.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "text",
+              order: 2,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "Decoded source text.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "bytes",
+              order: 3,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Decoded byte length.",
+              enum: nil,
+              default: nil
+            }
+          ]
+        }
+      ],
+      refusal_kinds: ["Ambiguous", "EngineRejected", "NotSemanticContent", "ResourceLimit", "Unsupported"],
+      refusal_codes: ["ResourceLimit", "CarrierRefused", "CarrierUnsupportedCodec"]
+    },
+    %{
+      name: "columnar_project",
+      order: 17,
+      summary: "Write a dataset as five in-memory Parquet tables plus a source manifest.",
+      request: [
+        %{
+          name: "data",
+          order: 1,
+          type: "data_spec",
+          required: true,
+          nullable: false,
+          doc: "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted.",
+          enum: nil,
+          default: nil
+        }
+      ],
+      responses: [
+        %{
+          tag: nil,
+          tag_field: nil,
+          fields: [
+            %{
+              name: "files",
+              order: 1,
+              type: "object",
+              required: true,
+              nullable: false,
+              doc: "Base64 Parquet bytes keyed by table name.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "manifest",
+              order: 2,
+              type: "object",
+              required: true,
+              nullable: false,
+              doc: "Per-table rows/bytes/SHA-512, total_bytes, source_manifest_b64, source_manifest_sha512.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "lossless",
+              order: 3,
+              type: "boolean",
+              required: true,
+              nullable: false,
+              doc: "No losses reported.",
+              enum: nil,
+              default: nil
+            }
+          ]
+        }
+      ],
+      refusal_kinds: ["Ambiguous", "EngineRejected", "NotSemanticContent", "ResourceLimit", "Unsupported"],
+      refusal_codes: ["ResourceLimit"]
+    },
+    %{
+      name: "columnar_read",
+      order: 18,
+      summary: "Read five base64 Parquet tables back to N-Quads.",
+      request: [
+        %{
+          name: "files",
+          order: 1,
+          type: "object",
+          required: true,
+          nullable: false,
+          doc: "Base64 Parquet text keyed by table name (all five required).",
+          enum: nil,
+          default: nil
+        }
+      ],
+      responses: [
+        %{
+          tag: nil,
+          tag_field: nil,
+          fields: [
+            %{
+              name: "nquads",
+              order: 1,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "Dataset as N-Quads.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "quads",
+              order: 2,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Quad count.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "blobs",
+              order: 3,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Blob count.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "blob_bytes",
+              order: 4,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Total blob bytes.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "lossless",
+              order: 5,
+              type: "boolean",
+              required: true,
+              nullable: false,
+              doc: "No losses reported.",
+              enum: nil,
+              default: nil
+            }
+          ]
+        }
+      ],
+      refusal_kinds: ["EngineRejected", "ResourceLimit", "Unsupported"],
+      refusal_codes: ["ResourceLimit"]
+    },
+    %{
+      name: "describe",
+      order: 19,
+      summary: "Symmetric concise bounded description of a subject.",
+      request: [
+        %{
+          name: "data",
+          order: 1,
+          type: "data_spec",
+          required: true,
+          nullable: false,
+          doc: "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "subject",
+          order: 2,
+          type: "string",
+          required: true,
+          nullable: false,
+          doc: "Subject IRI.",
+          enum: nil,
+          default: nil
+        }
+      ],
+      responses: [
+        %{
+          tag: nil,
+          tag_field: nil,
+          fields: [
+            %{
+              name: "nquads",
+              order: 1,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "Description as N-Quads.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "quads",
+              order: 2,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Quad count.",
+              enum: nil,
+              default: nil
+            }
+          ]
+        }
+      ],
+      refusal_kinds: ["Ambiguous", "EngineRejected", "NotSemanticContent", "ResourceLimit", "Unsupported"],
+      refusal_codes: ["ResourceLimit"]
+    },
+    %{
+      name: "dataset_statistics",
+      order: 20,
+      summary: "Term, subject, predicate, object and graph statistics of a dataset.",
+      request: [
+        %{
+          name: "data",
+          order: 1,
+          type: "data_spec",
+          required: true,
+          nullable: false,
+          doc: "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted.",
+          enum: nil,
+          default: nil
+        }
+      ],
+      responses: [
+        %{
+          tag: nil,
+          tag_field: nil,
+          fields: [
+            %{
+              name: "quads",
+              order: 1,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Quad count.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "terms",
+              order: 2,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Term count.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "serialized_statements",
+              order: 3,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Canonical statement lines.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "distinct_subjects",
+              order: 4,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Distinct subjects.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "distinct_predicates",
+              order: 5,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Distinct predicates.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "distinct_objects",
+              order: 6,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Distinct objects.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "named_graphs",
+              order: 7,
+              type: "list<string>",
+              required: true,
+              nullable: false,
+              doc: "Named graphs.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "default_graph_quads",
+              order: 8,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Quads in the default graph.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "predicate_counts",
+              order: 9,
+              type: "object",
+              required: true,
+              nullable: false,
+              doc: "Quad count per predicate.",
+              enum: nil,
+              default: nil
+            }
+          ]
+        }
+      ],
+      refusal_kinds: ["Ambiguous", "EngineRejected", "NotSemanticContent", "ResourceLimit", "Unsupported"],
+      refusal_codes: ["ResourceLimit"]
+    },
+    %{
+      name: "sssom_parse",
+      order: 21,
+      summary: "Parse SSSOM TSV into a mapping set with validation diagnostics.",
+      request: [
+        %{
+          name: "text",
+          order: 1,
+          type: "string",
+          required: true,
+          nullable: false,
+          doc: "SSSOM TSV.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "rdf",
+          order: 2,
+          type: "boolean",
+          required: false,
+          nullable: false,
+          doc: "Also return the mapping set as N-Quads.",
+          enum: nil,
+          default: nil
+        }
+      ],
+      responses: [
+        %{
+          tag: nil,
+          tag_field: nil,
+          fields: [
+            %{
+              name: "meta",
+              order: 1,
+              type: "object",
+              required: true,
+              nullable: false,
+              doc: "Mapping set metadata.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "mappings",
+              order: 2,
+              type: "list<object>",
+              required: true,
+              nullable: false,
+              doc: "Mappings.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "diagnostics",
+              order: 3,
+              type: "list<object>",
+              required: true,
+              nullable: false,
+              doc: "Validation diagnostics: {severity, code, message, instance, check}.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "nquads",
+              order: 4,
+              type: "string",
+              required: false,
+              nullable: false,
+              doc: "RDF projection; present when rdf is true.",
+              enum: nil,
+              default: nil
+            }
+          ]
+        }
+      ],
+      refusal_kinds: ["EngineRejected", "ResourceLimit", "Unsupported"],
+      refusal_codes: ["ResourceLimit"]
+    },
+    %{
+      name: "sssom_serialize",
+      order: 22,
+      summary: "Serialize a mapping set to SSSOM TSV.",
+      request: [
+        %{
+          name: "mappings",
+          order: 1,
+          type: "list<object>",
+          required: true,
+          nullable: false,
+          doc: "Mappings: {subject_id, predicate_id, object_id, mapping_justification, ...}.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "meta",
+          order: 2,
+          type: "object",
+          required: false,
+          nullable: false,
+          doc: "Mapping set metadata.",
+          enum: nil,
+          default: nil
+        }
+      ],
+      responses: [
+        %{
+          tag: nil,
+          tag_field: nil,
+          fields: [
+            %{
+              name: "text",
+              order: 1,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "SSSOM TSV.",
+              enum: nil,
+              default: nil
+            }
+          ]
+        }
+      ],
+      refusal_kinds: ["EngineRejected", "ResourceLimit", "Unsupported"],
+      refusal_codes: ["ResourceLimit"]
+    },
+    %{
+      name: "imports_closure",
+      order: 23,
+      summary: "Compute the owl:imports closure over caller-supplied documents (offline only).",
+      request: [
+        %{
+          name: "data",
+          order: 1,
+          type: "data_spec",
+          required: true,
+          nullable: false,
+          doc: "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "documents",
+          order: 2,
+          type: "object",
+          required: false,
+          nullable: true,
+          doc: "Map of import IRI to data spec.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "fetch",
+          order: 3,
+          type: "boolean",
+          required: false,
+          nullable: false,
+          doc: "Must be absent or false; remote fetch is refused.",
+          enum: nil,
+          default: nil
+        }
+      ],
+      responses: [
+        %{
+          tag: nil,
+          tag_field: nil,
+          fields: [
+            %{
+              name: "resolved",
+              order: 1,
+              type: "list<string>",
+              required: true,
+              nullable: false,
+              doc: "Imports resolved from documents, in visit order.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "unresolved",
+              order: 2,
+              type: "list<string>",
+              required: true,
+              nullable: false,
+              doc: "Imports with no supplied document.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "edges",
+              order: 3,
+              type: "list<list<string>>",
+              required: true,
+              nullable: false,
+              doc: "[from, to] import edges.",
+              enum: nil,
+              default: nil
+            }
+          ]
+        }
+      ],
+      refusal_kinds: ["Ambiguous", "EngineRejected", "NotSemanticContent", "ResourceLimit", "Unsupported"],
+      refusal_codes: ["ResourceLimit"]
+    },
+    %{
+      name: "iri",
+      order: 24,
+      summary: "RFC 3986/3987 parse, normalize, resolve, CURIE expand/compact, host and BCP 47 langtag batch actions.",
+      request: [
+        %{
+          name: "action",
+          order: 1,
+          type: "string",
+          required: true,
+          nullable: false,
+          doc: "Action.",
+          enum: ["parse", "normalize", "resolve", "expand", "compact", "host", "langtag"],
+          default: nil
+        },
+        %{
+          name: "inputs",
+          order: 2,
+          type: "list<string>",
+          required: true,
+          nullable: false,
+          doc: "Input strings.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "base",
+          order: 3,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Base IRI; required for resolve.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "prefixes",
+          order: 4,
+          type: "object",
+          required: false,
+          nullable: false,
+          doc: "Prefix to namespace map; required for expand and compact.",
+          enum: nil,
+          default: nil
+        }
+      ],
+      responses: [
+        %{
+          tag: nil,
+          tag_field: nil,
+          fields: [
+            %{
+              name: "action",
+              order: 1,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "Action performed.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "count",
+              order: 2,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Result count.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "results",
+              order: 3,
+              type: "list<object>",
+              required: true,
+              nullable: false,
+              doc: "Per-item results; a malformed item is {ok:false, code, message}.",
+              enum: nil,
+              default: nil
+            }
+          ]
+        }
+      ],
+      refusal_kinds: ["ResourceLimit", "Unsupported"],
+      refusal_codes: ["ResourceLimit"]
+    },
+    %{
+      name: "datalog_evidence",
+      order: 25,
+      summary: "Semi-naive Datalog with per-row search-completeness evidence.",
+      request: [
+        %{
+          name: "rules",
+          order: 1,
+          type: "list<object>",
+          required: true,
+          nullable: false,
+          doc: "Rules: {head, body}; terms starting with ? are variables.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "facts",
+          order: 2,
+          type: "list<list<string>>",
+          required: true,
+          nullable: false,
+          doc: "Ground facts as [subject, predicate, object] strings.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "completeness",
+          order: 3,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Declared negation-scope completeness.",
+          enum: ["complete", "undetermined", "not_evaluated"],
+          default: "complete"
+        },
+        %{
+          name: "closure_declared",
+          order: 4,
+          type: "boolean",
+          required: false,
+          nullable: false,
+          doc: "Whether closure is declared.",
+          enum: nil,
+          default: true
+        }
+      ],
+      responses: [
+        %{
+          tag: "complete",
+          tag_field: "outcome",
+          fields: [
+            %{
+              name: "count",
+              order: 1,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Facts in the fixpoint.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "facts",
+              order: 2,
+              type: "list<list<string>>",
+              required: true,
+              nullable: false,
+              doc: "Sorted fixpoint facts.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "evidence",
+              order: 3,
+              type: "object",
+              required: true,
+              nullable: false,
+              doc: "{rows, complete, undetermined, not_evaluated, scope}.",
+              enum: nil,
+              default: nil
+            }
+          ]
+        },
+        %{
+          tag: "undetermined",
+          tag_field: "outcome",
+          fields: [
+            %{
+              name: "rule",
+              order: 1,
+              type: "any",
+              required: true,
+              nullable: false,
+              doc: "Rule at which evaluation stayed undetermined.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "site",
+              order: 2,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "Undetermined site.",
+              enum: nil,
+              default: nil
+            }
+          ]
+        }
+      ],
+      refusal_kinds: ["EngineRejected", "ResourceLimit", "Unsupported"],
+      refusal_codes: ["ResourceLimit"]
+    },
+    %{
+      name: "datalog_check",
+      order: 26,
+      summary: "SLG-tabled backward resolution of a goal; every answer proof is re-checked.",
+      request: [
+        %{
+          name: "rules",
+          order: 1,
+          type: "list<object>",
+          required: true,
+          nullable: false,
+          doc: "Rules: {head, body}; terms starting with ? are variables.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "facts",
+          order: 2,
+          type: "list<list<string>>",
+          required: true,
+          nullable: false,
+          doc: "Ground facts as [subject, predicate, object] strings.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "goal",
+          order: 3,
+          type: "list<string>",
+          required: true,
+          nullable: false,
+          doc: "Goal triple [s, p, o].",
+          enum: nil,
+          default: nil
+        }
+      ],
+      responses: [
+        %{
+          tag: nil,
+          tag_field: nil,
+          fields: [
+            %{
+              name: "status",
+              order: 1,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "complete or partial.",
+              enum: ["complete", "partial"],
+              default: nil
+            },
+            %{
+              name: "count",
+              order: 2,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Answer count.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "answers",
+              order: 3,
+              type: "list<object>",
+              required: true,
+              nullable: false,
+              doc: "Answers: {atom, bindings, derivation_id, checked}.",
+              enum: nil,
+              default: nil
+            }
+          ]
+        }
+      ],
+      refusal_kinds: ["EngineRejected", "ResourceLimit", "Unsupported"],
+      refusal_codes: ["ResourceLimit"]
+    },
+    %{
+      name: "datalog_strata",
+      order: 27,
+      summary: "Predicate stratification of a Datalog rule program.",
+      request: [
+        %{
+          name: "rules",
+          order: 1,
+          type: "list<object>",
+          required: true,
+          nullable: false,
+          doc: "Rules: {head, body}; terms starting with ? are variables.",
+          enum: nil,
+          default: nil
+        }
+      ],
+      responses: [
+        %{
+          tag: nil,
+          tag_field: nil,
+          fields: [
+            %{
+              name: "strata",
+              order: 1,
+              type: "object",
+              required: true,
+              nullable: false,
+              doc: "Predicate to stratum level.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "max_stratum",
+              order: 2,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Highest stratum.",
+              enum: nil,
+              default: nil
+            }
+          ]
+        }
+      ],
+      refusal_kinds: ["EngineRejected", "ResourceLimit", "Unsupported"],
+      refusal_codes: ["ResourceLimit"]
+    },
+    %{
+      name: "n3_prove",
+      order: 28,
+      summary: "Run bounded N3 reasoning and return the proof as N3 text in the pe: vocabulary.",
+      request: [
+        %{
+          name: "text",
+          order: 1,
+          type: "string",
+          required: true,
+          nullable: false,
+          doc: "Notation3 document.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "label",
+          order: 2,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Source label.",
+          enum: nil,
+          default: "source.n3"
+        }
+      ],
+      responses: [
+        %{
+          tag: nil,
+          tag_field: nil,
+          fields: [
+            %{
+              name: "proof",
+              order: 1,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "Proof as N3.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "label",
+              order: 2,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "Source label.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "derived",
+              order: 3,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Derived fact count.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "steps",
+              order: 4,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Proof step count.",
+              enum: nil,
+              default: nil
+            }
+          ]
+        }
+      ],
+      refusal_kinds: ["EngineRejected", "Fuse", "ResourceLimit", "Unsupported"],
+      refusal_codes: ["ResourceLimit", "Fuse"]
+    },
+    %{
+      name: "n3_check",
+      order: 29,
+      summary: "Re-perform every step of an N3 proof against its source under the hardened CheckPolicy.",
+      request: [
+        %{
+          name: "source",
+          order: 1,
+          type: "string",
+          required: true,
+          nullable: false,
+          doc: "N3 source program.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "proof",
+          order: 2,
+          type: "string",
+          required: true,
+          nullable: false,
+          doc: "Proof document.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "label",
+          order: 3,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Source label.",
+          enum: nil,
+          default: "source.n3"
+        }
+      ],
+      responses: [
+        %{
+          tag: nil,
+          tag_field: nil,
+          fields: [
+            %{
+              name: "valid",
+              order: 1,
+              type: "boolean",
+              required: true,
+              nullable: false,
+              doc: "Always true on ok; an invalid proof is a refusal.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "steps",
+              order: 2,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Steps.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "verified",
+              order: 3,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Verified steps.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "obligations",
+              order: 4,
+              type: "list<object>",
+              required: true,
+              nullable: false,
+              doc: "{kind, conclusion}.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "failures",
+              order: 5,
+              type: "list<object>",
+              required: true,
+              nullable: false,
+              doc: "{condition, conclusion, detail}.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "counts",
+              order: 6,
+              type: "object",
+              required: true,
+              nullable: false,
+              doc: "Counts by kind.",
+              enum: nil,
+              default: nil
+            }
+          ]
+        }
+      ],
+      refusal_kinds: ["EngineRejected", "ResourceLimit", "Unsupported"],
+      refusal_codes: ["ResourceLimit", "N3-PROOF-INVALID"]
+    },
+    %{
+      name: "entail_report",
+      order: 30,
+      summary: "Materialize an entailment regime and return the full ReasoningReport.",
+      request: [
+        %{
+          name: "data",
+          order: 1,
+          type: "data_spec",
+          required: true,
+          nullable: false,
+          doc: "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "regime",
+          order: 2,
+          type: "string",
+          required: true,
+          nullable: false,
+          doc: "Entailment regime.",
+          enum: ["simple", "rdf", "rdfs", "owl-rl", "d", "owl-direct"],
+          default: nil
+        },
+        %{
+          name: "max_stored_facts",
+          order: 3,
+          type: "integer",
+          required: false,
+          nullable: false,
+          doc: "Narrow the stored-fact cap.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "max_join_steps",
+          order: 4,
+          type: "integer",
+          required: false,
+          nullable: false,
+          doc: "Narrow the join-step cap.",
+          enum: nil,
+          default: nil
+        }
+      ],
+      responses: [
+        %{
+          tag: nil,
+          tag_field: nil,
+          fields: [
+            %{
+              name: "regime",
+              order: 1,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "Regime name.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "completeness",
+              order: 2,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "exact, exact-within-boundaries or sound-incomplete.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "missing_rules",
+              order: 3,
+              type: "list<string>",
+              required: true,
+              nullable: false,
+              doc: "Rules not applied.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "rules_fired",
+              order: 4,
+              type: "list<object>",
+              required: true,
+              nullable: false,
+              doc: "{rule, count}.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "boundaries",
+              order: 5,
+              type: "list<string>",
+              required: true,
+              nullable: false,
+              doc: "Boundary constructs.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "extensions",
+              order: 6,
+              type: "list<string>",
+              required: true,
+              nullable: false,
+              doc: "Extensions.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "contract_hash",
+              order: 7,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "Contract hash.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "withheld_surrogates",
+              order: 8,
+              type: "any",
+              required: true,
+              nullable: false,
+              doc: "Withheld surrogate count.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "budget",
+              order: 9,
+              type: "object",
+              required: true,
+              nullable: false,
+              doc: "{join_steps, stored_facts, term_arena_bytes}.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "termination",
+              order: 10,
+              type: "any",
+              required: true,
+              nullable: false,
+              doc: "Termination cause; null when none.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "inconsistency",
+              order: 11,
+              type: "any",
+              required: true,
+              nullable: false,
+              doc: "Inconsistency rule; null when none.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "added",
+              order: 12,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Quads added.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "closure_quads",
+              order: 13,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Closure quad count.",
+              enum: nil,
+              default: nil
+            }
+          ]
+        }
+      ],
+      refusal_kinds: ["Ambiguous", "EngineRejected", "NotSemanticContent", "ResourceLimit", "Unsupported"],
+      refusal_codes: ["ResourceLimit", "ENTAIL-INCONSISTENT", "REASONER-UNSATISFIABLE", "REASONER-UNDECIDED"]
+    },
+    %{
+      name: "reason_check",
+      order: 31,
+      summary: "Description-Logic reasoner services, each with its DlCertificate.",
+      request: [
+        %{
+          name: "data",
+          order: 1,
+          type: "data_spec",
+          required: true,
+          nullable: false,
+          doc: "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "service",
+          order: 2,
+          type: "string",
+          required: true,
+          nullable: false,
+          doc: "Reasoner service.",
+          enum: ["consistency", "satisfiability", "classify", "realize", "instances"],
+          default: nil
+        },
+        %{
+          name: "class",
+          order: 3,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Class IRI; required for satisfiability and instances.",
+          enum: nil,
+          default: nil
+        }
+      ],
+      responses: [
+        %{
+          tag: nil,
+          tag_field: nil,
+          fields: [
+            %{
+              name: "service",
+              order: 1,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "Service run.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "certificate",
+              order: 2,
+              type: "object",
+              required: true,
+              nullable: false,
+              doc: "DlCertificate.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "verdict",
+              order: 3,
+              type: "string",
+              required: false,
+              nullable: false,
+              doc: "true, false or unknown.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "subsumptions",
+              order: 4,
+              type: "list<list<term>>",
+              required: false,
+              nullable: false,
+              doc: "classify only.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "equivalences",
+              order: 5,
+              type: "list<list<term>>",
+              required: false,
+              nullable: false,
+              doc: "classify only.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "unsatisfiable",
+              order: 6,
+              type: "list<term>",
+              required: false,
+              nullable: false,
+              doc: "classify only.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "types",
+              order: 7,
+              type: "list<list<term>>",
+              required: false,
+              nullable: false,
+              doc: "realize only.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "instances",
+              order: 8,
+              type: "list<term>",
+              required: false,
+              nullable: false,
+              doc: "instances only.",
+              enum: nil,
+              default: nil
+            }
+          ]
+        }
+      ],
+      refusal_kinds: ["Ambiguous", "EngineRejected", "NotSemanticContent", "ResourceLimit", "Unsupported"],
+      refusal_codes: ["ResourceLimit", "ENTAIL-INCONSISTENT", "REASONER-UNSATISFIABLE", "REASONER-UNDECIDED"]
+    },
+    %{
+      name: "entail_explain",
+      order: 32,
+      summary: "A re-checked ChaseProof for one conclusion triple.",
+      request: [
+        %{
+          name: "data",
+          order: 1,
+          type: "data_spec",
+          required: true,
+          nullable: false,
+          doc: "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "regime",
+          order: 2,
+          type: "string",
+          required: true,
+          nullable: false,
+          doc: "Entailment regime.",
+          enum: ["simple", "rdf", "rdfs", "owl-rl", "d"],
+          default: nil
+        },
+        %{
+          name: "subject",
+          order: 3,
+          type: "string",
+          required: true,
+          nullable: false,
+          doc: "Subject IRI.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "predicate",
+          order: 4,
+          type: "string",
+          required: true,
+          nullable: false,
+          doc: "Predicate IRI.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "object",
+          order: 5,
+          type: "string",
+          required: true,
+          nullable: false,
+          doc: "Object IRI.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "graph",
+          order: 6,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Graph IRI.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "max_stored_facts",
+          order: 7,
+          type: "integer",
+          required: false,
+          nullable: false,
+          doc: "Narrow the stored-fact cap.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "max_join_steps",
+          order: 8,
+          type: "integer",
+          required: false,
+          nullable: false,
+          doc: "Narrow the join-step cap.",
+          enum: nil,
+          default: nil
+        }
+      ],
+      responses: [
+        %{
+          tag: nil,
+          tag_field: nil,
+          fields: [
+            %{
+              name: "regime",
+              order: 1,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "Regime token.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "conclusion",
+              order: 2,
+              type: "object",
+              required: true,
+              nullable: false,
+              doc: "{subject, predicate, object}.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "asserted",
+              order: 3,
+              type: "boolean",
+              required: true,
+              nullable: false,
+              doc: "Asserted rather than inferred.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "steps",
+              order: 4,
+              type: "any",
+              required: true,
+              nullable: false,
+              doc: "Proof steps.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "rules",
+              order: 5,
+              type: "list<string>",
+              required: true,
+              nullable: false,
+              doc: "Rules used.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "backward",
+              order: 6,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "Backward-resolution status.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "digest",
+              order: 7,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "Proof digest (hex).",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "checked",
+              order: 8,
+              type: "boolean",
+              required: true,
+              nullable: false,
+              doc: "Always true.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "derived",
+              order: 9,
+              type: "object",
+              required: true,
+              nullable: false,
+              doc: "Fact re-derived by the checker.",
+              enum: nil,
+              default: nil
+            }
+          ]
+        }
+      ],
+      refusal_kinds: ["Ambiguous", "EngineRejected", "NotSemanticContent", "ResourceLimit", "Unsupported"],
+      refusal_codes: [
+        "ResourceLimit",
+        "ENTAIL-INCONSISTENT",
+        "REASONER-UNSATISFIABLE",
+        "REASONER-UNDECIDED",
+        "EXPLAIN-NOT-DERIVED",
+        "EXPLAIN-EXISTENTIAL",
+        "EXPLAIN-BACKWARD-DISAGREEMENT",
+        "EXPLAIN-UNCHECKED"
+      ]
+    },
+    %{
+      name: "shapes_lint",
+      order: 33,
+      summary: "Cold certify report for a SHACL shapes graph.",
+      request: [
+        %{
+          name: "shapes",
+          order: 1,
+          type: "string",
+          required: true,
+          nullable: false,
+          doc: "Shapes graph as Turtle.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "base",
+          order: 2,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Base IRI.",
+          enum: nil,
+          default: nil
+        }
+      ],
+      responses: [
+        %{
+          tag: nil,
+          tag_field: nil,
+          fields: [
+            %{
+              name: "clean",
+              order: 1,
+              type: "boolean",
+              required: true,
+              nullable: false,
+              doc: "No findings.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "findings",
+              order: 2,
+              type: "any",
+              required: true,
+              nullable: false,
+              doc: "Finding count.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "load_error",
+              order: 3,
+              type: "any",
+              required: true,
+              nullable: false,
+              doc: "Load error; null when none.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "shacl_shacl",
+              order: 4,
+              type: "list<object>",
+              required: true,
+              nullable: false,
+              doc: "SHACL-SHACL results.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "diagnostics",
+              order: 5,
+              type: "list<object>",
+              required: true,
+              nullable: false,
+              doc: "{rule, shape, message}.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "unexecuted",
+              order: 6,
+              type: "any",
+              required: true,
+              nullable: false,
+              doc: "Unexecuted count; null when none.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "unanchored_imports",
+              order: 7,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Unanchored import count.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "report",
+              order: 8,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "Rendered report.",
+              enum: nil,
+              default: nil
+            }
+          ]
+        }
+      ],
+      refusal_kinds: ["EngineRejected", "ResourceLimit", "Unsupported"],
+      refusal_codes: ["ResourceLimit"]
+    },
+    %{
+      name: "shapes_profile",
+      order: 34,
+      summary: "Dated SHACL law identities and optional SPARQL query admission under a law.",
+      request: [
+        %{
+          name: "profile",
+          order: 1,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "SHACL profile id; defaults to the legacy profile.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "query",
+          order: 2,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "SPARQL query to test for admission.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "purpose",
+          order: 3,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Query purpose; required with query.",
+          enum: [
+            "select-constraint",
+            "select-validator",
+            "ask-validator",
+            "construct-rule",
+            "global-construct-rule",
+            "function",
+            "target-type",
+            "select-target",
+            "ask-target",
+            "select-expression",
+            "scalar-expression"
+          ],
+          default: nil
+        },
+        %{
+          name: "parameters",
+          order: 4,
+          type: "list<string>",
+          required: false,
+          nullable: true,
+          doc: "Pre-bound parameter names.",
+          enum: nil,
+          default: nil
+        }
+      ],
+      responses: [
+        %{
+          tag: nil,
+          tag_field: nil,
+          fields: [
+            %{
+              name: "profile",
+              order: 1,
+              type: "object",
+              required: true,
+              nullable: false,
+              doc: "Selected profile identity.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "profiles",
+              order: 2,
+              type: "list<object>",
+              required: true,
+              nullable: false,
+              doc: "All known profiles.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "admitted",
+              order: 3,
+              type: "any",
+              required: true,
+              nullable: false,
+              doc: "true, false, or null when no query was given.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "refusal",
+              order: 4,
+              type: "any",
+              required: true,
+              nullable: false,
+              doc: "{reason, variable, message}, or null.",
+              enum: nil,
+              default: nil
+            }
+          ]
+        }
+      ],
+      refusal_kinds: ["EngineRejected", "ResourceLimit", "Unsupported"],
+      refusal_codes: ["ResourceLimit"]
+    },
+    %{
+      name: "shapes_rules",
+      order: 35,
+      summary: "Run the SHACL-AF rule processor under explicit resource limits.",
+      request: [
+        %{
+          name: "shapes",
+          order: 1,
+          type: "string",
+          required: true,
+          nullable: false,
+          doc: "Shapes graph as Turtle.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "data",
+          order: 2,
+          type: "data_spec",
+          required: true,
+          nullable: false,
+          doc: "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "base",
+          order: 3,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Base IRI.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "limits",
+          order: 4,
+          type: "object",
+          required: false,
+          nullable: true,
+          doc: "Narrowing limits: max_term_generating_rounds, max_generated_terms, max_stored_facts, max_join_steps.",
+          enum: nil,
+          default: nil
+        }
+      ],
+      responses: [
+        %{
+          tag: nil,
+          tag_field: nil,
+          fields: [
+            %{
+              name: "inferred",
+              order: 1,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Inferred triple count.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "ntriples",
+              order: 2,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "Inferred triples as N-Triples.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "contract_hash",
+              order: 3,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "Contract hash.",
+              enum: nil,
+              default: nil
+            }
+          ]
+        }
+      ],
+      refusal_kinds: ["Ambiguous", "EngineRejected", "NotSemanticContent", "ResourceLimit", "Unsupported"],
+      refusal_codes: ["ResourceLimit"]
+    },
+    %{
+      name: "shapes_compile",
+      order: 36,
+      summary: "Ontology-aware SHACL to JSON Schema/OpenAPI compilation with coverage manifest.",
+      request: [
+        %{
+          name: "shapes",
+          order: 1,
+          type: "string",
+          required: true,
+          nullable: false,
+          doc: "Shapes graph as Turtle.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "primary_prefix",
+          order: 2,
+          type: "string",
+          required: true,
+          nullable: false,
+          doc: "Primary namespace prefix.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "prefixes",
+          order: 3,
+          type: "object",
+          required: false,
+          nullable: false,
+          doc: "Prefix to namespace map.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "mode",
+          order: 4,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Schema surface mode.",
+          enum: ["shaped_only", "ontology_complete"],
+          default: "shaped_only"
+        },
+        %{
+          name: "ontology",
+          order: 5,
+          type: "data_spec",
+          required: false,
+          nullable: false,
+          doc: "Ontology; required for ontology_complete.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "base",
+          order: 6,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Base IRI.",
+          enum: nil,
+          default: nil
+        }
+      ],
+      responses: [
+        %{
+          tag: nil,
+          tag_field: nil,
+          fields: [
+            %{
+              name: "key",
+              order: 1,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "Compilation cache key.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "mode",
+              order: 2,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "Mode used.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "coverage",
+              order: 3,
+              type: "any",
+              required: true,
+              nullable: false,
+              doc: "Coverage manifest.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "class_expressions",
+              order: 4,
+              type: "any",
+              required: true,
+              nullable: false,
+              doc: "Class-expression manifest; null when absent.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "schema_json",
+              order: 5,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "JSON Schema text.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "openapi_json",
+              order: 6,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "OpenAPI text.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "losses",
+              order: 7,
+              type: "any",
+              required: true,
+              nullable: false,
+              doc: "Loss ledger.",
+              enum: nil,
+              default: nil
+            }
+          ]
+        }
+      ],
+      refusal_kinds: ["Ambiguous", "EngineRejected", "NotSemanticContent", "ResourceLimit", "Unsupported"],
+      refusal_codes: [
+        "ResourceLimit",
+        "SHAPES-SCHEMA-COMPILE-REFUSED",
+        "SHAPES-SCHEMA-NAMESPACE-REFUSED",
+        "SHAPES-SCHEMA-SHAPES-REFUSED",
+        "SHAPES-SCHEMA-EMIT-REFUSED",
+        "SHAPES-SCHEMA-IMPORT-REFUSED"
+      ]
+    },
+    %{
+      name: "shapes_emit",
+      order: 37,
+      summary: "Compile shapes then project to LinkML, TypeScript, GraphQL or Pydantic.",
+      request: [
+        %{
+          name: "format",
+          order: 1,
+          type: "string",
+          required: true,
+          nullable: false,
+          doc: "Emit format.",
+          enum: ["linkml", "typescript", "graphql", "pydantic"],
+          default: nil
+        },
+        %{
+          name: "name",
+          order: 2,
+          type: "string",
+          required: true,
+          nullable: false,
+          doc: "Schema name.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "docstring",
+          order: 3,
+          type: "string",
+          required: true,
+          nullable: false,
+          doc: "Docstring.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "module_docstring",
+          order: 4,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Module docstring; defaults to docstring.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "fallback_scalar",
+          order: 5,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "GraphQL fallback scalar.",
+          enum: nil,
+          default: "JSON"
+        },
+        %{
+          name: "linkml",
+          order: 6,
+          type: "object",
+          required: false,
+          nullable: false,
+          doc: "LinkML config {schema_id, default_prefix, prefixes}; required for linkml.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "shapes",
+          order: 7,
+          type: "string",
+          required: true,
+          nullable: false,
+          doc: "Shapes graph as Turtle.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "primary_prefix",
+          order: 8,
+          type: "string",
+          required: true,
+          nullable: false,
+          doc: "Primary namespace prefix.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "prefixes",
+          order: 9,
+          type: "object",
+          required: false,
+          nullable: false,
+          doc: "Prefix to namespace map.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "mode",
+          order: 10,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Schema surface mode.",
+          enum: ["shaped_only", "ontology_complete"],
+          default: "shaped_only"
+        },
+        %{
+          name: "ontology",
+          order: 11,
+          type: "data_spec",
+          required: false,
+          nullable: false,
+          doc: "Ontology; required for ontology_complete.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "base",
+          order: 12,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Base IRI.",
+          enum: nil,
+          default: nil
+        }
+      ],
+      responses: [
+        %{
+          tag: nil,
+          tag_field: nil,
+          fields: [
+            %{
+              name: "format",
+              order: 1,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "Format emitted.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "key",
+              order: 2,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "Compilation cache key.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "artifacts",
+              order: 3,
+              type: "object",
+              required: true,
+              nullable: false,
+              doc: "Artifact path to text.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "details",
+              order: 4,
+              type: "object",
+              required: true,
+              nullable: false,
+              doc: "Format-specific details (model_paths, element_names).",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "losses",
+              order: 5,
+              type: "any",
+              required: true,
+              nullable: false,
+              doc: "Emit loss ledger.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "compile_losses",
+              order: 6,
+              type: "any",
+              required: true,
+              nullable: false,
+              doc: "Compile loss ledger.",
+              enum: nil,
+              default: nil
+            }
+          ]
+        }
+      ],
+      refusal_kinds: ["Ambiguous", "EngineRejected", "NotSemanticContent", "ResourceLimit", "Unsupported"],
+      refusal_codes: [
+        "ResourceLimit",
+        "SHAPES-SCHEMA-COMPILE-REFUSED",
+        "SHAPES-SCHEMA-NAMESPACE-REFUSED",
+        "SHAPES-SCHEMA-SHAPES-REFUSED",
+        "SHAPES-SCHEMA-EMIT-REFUSED",
+        "SHAPES-SCHEMA-IMPORT-REFUSED"
+      ]
+    },
+    %{
+      name: "shapes_import",
+      order: 38,
+      summary: "Import JSON Schema or LinkML back to SHACL shapes.",
+      request: [
+        %{
+          name: "format",
+          order: 1,
+          type: "string",
+          required: true,
+          nullable: false,
+          doc: "Import format.",
+          enum: ["json_schema", "linkml"],
+          default: nil
+        },
+        %{
+          name: "schema",
+          order: 2,
+          type: "string",
+          required: true,
+          nullable: false,
+          doc: "Schema text.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "primary_prefix",
+          order: 3,
+          type: "string",
+          required: true,
+          nullable: false,
+          doc: "Primary namespace prefix.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "prefixes",
+          order: 4,
+          type: "object",
+          required: false,
+          nullable: false,
+          doc: "Prefix to namespace map.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "datatypes",
+          order: 5,
+          type: "object",
+          required: false,
+          nullable: false,
+          doc: "Datatype IRI overrides: string, boolean, integer, number, date_time, date, time, uri.",
+          enum: nil,
+          default: nil
+        }
+      ],
+      responses: [
+        %{
+          tag: nil,
+          tag_field: nil,
+          fields: [
+            %{
+              name: "format",
+              order: 1,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "Format imported.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "shape_count",
+              order: 2,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Imported node shapes.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "shapes",
+              order: 3,
+              type: "list<object>",
+              required: true,
+              nullable: false,
+              doc: "{id, property_shapes, constraints}.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "losses",
+              order: 4,
+              type: "any",
+              required: true,
+              nullable: false,
+              doc: "Loss ledger.",
+              enum: nil,
+              default: nil
+            }
+          ]
+        }
+      ],
+      refusal_kinds: ["EngineRejected", "ResourceLimit", "Unsupported"],
+      refusal_codes: [
+        "ResourceLimit",
+        "SHAPES-SCHEMA-COMPILE-REFUSED",
+        "SHAPES-SCHEMA-NAMESPACE-REFUSED",
+        "SHAPES-SCHEMA-SHAPES-REFUSED",
+        "SHAPES-SCHEMA-EMIT-REFUSED",
+        "SHAPES-SCHEMA-IMPORT-REFUSED"
+      ]
+    },
+    %{
+      name: "sparql_update",
+      order: 39,
+      summary: "Atomic SPARQL 1.1 Update over the in-memory dataset; LOAD and SERVICE are refused.",
+      request: [
+        %{
+          name: "data",
+          order: 1,
+          type: "data_spec",
+          required: true,
+          nullable: false,
+          doc: "Data to operate on: an object {text, dialect?, hint?, base?}; the dialect is sniffed when omitted.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "update",
+          order: 2,
+          type: "string",
+          required: true,
+          nullable: false,
+          doc: "SPARQL Update text.",
+          enum: nil,
+          default: nil
+        },
+        %{
+          name: "base",
+          order: 3,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Base IRI.",
+          enum: nil,
+          default: nil
+        }
+      ],
+      responses: [
+        %{
+          tag: nil,
+          tag_field: nil,
+          fields: [
+            %{
+              name: "operations",
+              order: 1,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Operation count.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "quads_before",
+              order: 2,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Quads before.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "quads",
+              order: 3,
+              type: "integer",
+              required: true,
+              nullable: false,
+              doc: "Quads after.",
+              enum: nil,
+              default: nil
+            },
+            %{
+              name: "nquads",
+              order: 4,
+              type: "string",
+              required: true,
+              nullable: false,
+              doc: "Resulting dataset as N-Quads.",
+              enum: nil,
+              default: nil
+            }
+          ]
+        }
+      ],
+      refusal_kinds: ["Ambiguous", "EngineRejected", "NotSemanticContent", "ResourceLimit", "Unsupported"],
+      refusal_codes: ["ResourceLimit", "SparqlUpdateLoadRefused", "SparqlUpdateServiceRefused"]
     }
   ]
 
-  @ops_by_name Map.new(@ops, fn op -> {op.name, op} end)
+  @ops_by_name Map.new(@ops, &{&1.name, &1})
 
   @dialects [
     %{
@@ -1273,7 +3891,7 @@ defmodule AshGraphLaw.Capability.Registry do
     %{
       name: "rdfxml",
       order: 5,
-      aliases: ["owl", "rdf"],
+      aliases: ["rdf", "owl"],
       response_name: "RdfXml",
       media_type: "application/rdf+xml",
       kind: "rdf"
@@ -1703,7 +4321,7 @@ defmodule AshGraphLaw.Capability.Registry do
           required: true,
           nullable: false,
           doc:
-            "Diagnostic text from the DuckDB substrate (ABI op `duckdb`; dispatches inside the graphlaw-wasm unit on every target (in-module, not host-only) but stays off the hashed 14-op table for digest stability).",
+            "Diagnostic text from the DuckDB substrate (ABI op `duckdb`; dispatches inside the graphlaw-wasm unit on every target (in-module, not host-only) but stays off the hashed 39-op table for digest stability).",
           enum: nil,
           default: nil
         }
@@ -1751,6 +4369,312 @@ defmodule AshGraphLaw.Capability.Registry do
           default: nil
         }
       ]
+    },
+    %{
+      code: "CarrierRefused",
+      order: 11,
+      kind: "EngineRejected",
+      fields: [
+        %{
+          name: "detail",
+          order: 1,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Diagnostic detail.",
+          enum: nil,
+          default: nil
+        }
+      ]
+    },
+    %{
+      code: "CarrierUnsupportedCodec",
+      order: 12,
+      kind: "Unsupported",
+      fields: [
+        %{
+          name: "detail",
+          order: 1,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Diagnostic detail.",
+          enum: nil,
+          default: nil
+        }
+      ]
+    },
+    %{
+      code: "N3-PROOF-INVALID",
+      order: 13,
+      kind: "EngineRejected",
+      fields: [
+        %{
+          name: "detail",
+          order: 1,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Diagnostic detail.",
+          enum: nil,
+          default: nil
+        }
+      ]
+    },
+    %{
+      code: "ENTAIL-INCONSISTENT",
+      order: 14,
+      kind: "EngineRejected",
+      fields: [
+        %{
+          name: "detail",
+          order: 1,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Diagnostic detail.",
+          enum: nil,
+          default: nil
+        }
+      ]
+    },
+    %{
+      code: "REASONER-UNSATISFIABLE",
+      order: 15,
+      kind: "EngineRejected",
+      fields: [
+        %{
+          name: "detail",
+          order: 1,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Diagnostic detail.",
+          enum: nil,
+          default: nil
+        }
+      ]
+    },
+    %{
+      code: "REASONER-UNDECIDED",
+      order: 16,
+      kind: "EngineRejected",
+      fields: [
+        %{
+          name: "detail",
+          order: 1,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Diagnostic detail.",
+          enum: nil,
+          default: nil
+        }
+      ]
+    },
+    %{
+      code: "EXPLAIN-NOT-DERIVED",
+      order: 17,
+      kind: "EngineRejected",
+      fields: [
+        %{
+          name: "detail",
+          order: 1,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Diagnostic detail.",
+          enum: nil,
+          default: nil
+        }
+      ]
+    },
+    %{
+      code: "EXPLAIN-EXISTENTIAL",
+      order: 18,
+      kind: "EngineRejected",
+      fields: [
+        %{
+          name: "detail",
+          order: 1,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Diagnostic detail.",
+          enum: nil,
+          default: nil
+        }
+      ]
+    },
+    %{
+      code: "EXPLAIN-BACKWARD-DISAGREEMENT",
+      order: 19,
+      kind: "EngineRejected",
+      fields: [
+        %{
+          name: "detail",
+          order: 1,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Diagnostic detail.",
+          enum: nil,
+          default: nil
+        }
+      ]
+    },
+    %{
+      code: "EXPLAIN-UNCHECKED",
+      order: 20,
+      kind: "EngineRejected",
+      fields: [
+        %{
+          name: "detail",
+          order: 1,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Diagnostic detail.",
+          enum: nil,
+          default: nil
+        }
+      ]
+    },
+    %{
+      code: "SparqlUpdateLoadRefused",
+      order: 21,
+      kind: "Unsupported",
+      fields: [
+        %{
+          name: "detail",
+          order: 1,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Diagnostic detail.",
+          enum: nil,
+          default: nil
+        }
+      ]
+    },
+    %{
+      code: "SparqlUpdateServiceRefused",
+      order: 22,
+      kind: "Unsupported",
+      fields: [
+        %{
+          name: "detail",
+          order: 1,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Diagnostic detail.",
+          enum: nil,
+          default: nil
+        }
+      ]
+    },
+    %{
+      code: "SHAPES-SCHEMA-COMPILE-REFUSED",
+      order: 23,
+      kind: "EngineRejected",
+      fields: [
+        %{
+          name: "detail",
+          order: 1,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Diagnostic detail.",
+          enum: nil,
+          default: nil
+        }
+      ]
+    },
+    %{
+      code: "SHAPES-SCHEMA-NAMESPACE-REFUSED",
+      order: 24,
+      kind: "EngineRejected",
+      fields: [
+        %{
+          name: "detail",
+          order: 1,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Diagnostic detail.",
+          enum: nil,
+          default: nil
+        }
+      ]
+    },
+    %{
+      code: "SHAPES-SCHEMA-SHAPES-REFUSED",
+      order: 25,
+      kind: "EngineRejected",
+      fields: [
+        %{
+          name: "detail",
+          order: 1,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Diagnostic detail.",
+          enum: nil,
+          default: nil
+        }
+      ]
+    },
+    %{
+      code: "SHAPES-SCHEMA-EMIT-REFUSED",
+      order: 26,
+      kind: "EngineRejected",
+      fields: [
+        %{
+          name: "detail",
+          order: 1,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Diagnostic detail.",
+          enum: nil,
+          default: nil
+        }
+      ]
+    },
+    %{
+      code: "SHAPES-SCHEMA-IMPORT-REFUSED",
+      order: 27,
+      kind: "EngineRejected",
+      fields: [
+        %{
+          name: "detail",
+          order: 1,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Diagnostic detail.",
+          enum: nil,
+          default: nil
+        }
+      ]
+    },
+    %{
+      code: "Fuse",
+      order: 28,
+      kind: "Fuse",
+      fields: [
+        %{
+          name: "message",
+          order: 1,
+          type: "string",
+          required: false,
+          nullable: false,
+          doc: "Fuse report: the N3 reasoner halted at its bounded closure.",
+          enum: nil,
+          default: nil
+        }
+      ]
     }
   ]
 
@@ -1760,16 +4684,42 @@ defmodule AshGraphLaw.Capability.Registry do
     "lease_reasons" => ["expired", "out_of_scope", "ceiling", "bad_signature", "untrusted_key", "clock_skew"],
     "policy_refusal_kinds" => ["MissingEntry", "InventedOutcome", "BadMass", "DeadEnd", "Malformed"],
     "receipt_reasons" => ["unattested", "bad_signature", "untrusted_key"],
-    "refusal_kinds" => ["NotSemanticContent", "Ambiguous", "EngineRejected", "Unsupported", "ResourceLimit"],
+    "refusal_kinds" => [
+      "NotSemanticContent",
+      "Ambiguous",
+      "EngineRejected",
+      "Unsupported",
+      "ResourceLimit",
+      "TierMismatch",
+      "DuckDb",
+      "BareSql",
+      "Fuse",
+      "ShaclJs"
+    ],
     "regimes" => ["simple", "rdf", "rdfs", "owl-rl", "d"]
   }
 
   @limits %{
+    datalog_derived_facts: 200_000,
+    datalog_join_steps: 50_000_000,
+    datalog_output_bytes: 8_388_608,
+    default_max_skew_secs: 60,
+    duckdb_max_chunk_bytes: 16_777_216,
+    duckdb_max_chunk_rows: 10000,
+    duckdb_max_cursors: 64,
+    duckdb_max_exec_rows: 100_000,
+    duckdb_max_retained_rows: 1_000_000,
+    duckdb_max_sessions: 16,
+    duckdb_max_views: 64,
+    duckdb_memory_limit_bytes: 33_554_432,
     hooks_max_firings: 10000,
     hooks_max_rounds: 64,
     hooks_max_state_quads: 1_000_000,
     max_atoms_per_field: 10000,
+    max_datalog_facts: 100_000,
+    max_datalog_rules: 10000,
     max_json_depth: 64,
+    max_law_steps: 1000,
     max_outstanding_alloc_bytes: 16_777_216,
     max_plan_actions: 1000,
     max_plan_total_atoms: 100_000,
@@ -1778,12 +4728,17 @@ defmodule AshGraphLaw.Capability.Registry do
     n3_max_backward_depth: 32,
     n3_max_backward_solutions_per_goal: 1024,
     n3_max_derived_facts: 500_000,
-    n3_max_iterations: 4_000_000,
+    n3_max_iterations: 4000,
     n3_max_match_steps: 200_000,
     n3_max_term_bytes: 65536,
     n3_max_term_depth: 64,
     n3_max_total_bytes: 268_435_456,
-    n3_max_total_steps: 50_000_000
+    n3_max_total_steps: 50_000_000,
+    shacl_degree: 128,
+    shacl_quads: 16384,
+    shacl_shapes_bytes: 131_072,
+    shacl_validation_depth: 16,
+    sql_ast_max_depth: 64
   }
 
   @doc "The registry schema id, for example `\"graphlaw.capability-registry/1\"`."
@@ -1835,6 +4790,31 @@ defmodule AshGraphLaw.Capability.Registry do
   def module_for("hooks"), do: {:ok, AshGraphLaw.Capability.Hooks}
   def module_for("law"), do: {:ok, AshGraphLaw.Capability.Law}
   def module_for("policy"), do: {:ok, AshGraphLaw.Capability.Policy}
+  def module_for("carrier_project"), do: {:ok, AshGraphLaw.Capability.Carrier_project}
+  def module_for("carrier_decode"), do: {:ok, AshGraphLaw.Capability.Carrier_decode}
+  def module_for("columnar_project"), do: {:ok, AshGraphLaw.Capability.Columnar_project}
+  def module_for("columnar_read"), do: {:ok, AshGraphLaw.Capability.Columnar_read}
+  def module_for("describe"), do: {:ok, AshGraphLaw.Capability.Describe}
+  def module_for("dataset_statistics"), do: {:ok, AshGraphLaw.Capability.Dataset_statistics}
+  def module_for("sssom_parse"), do: {:ok, AshGraphLaw.Capability.Sssom_parse}
+  def module_for("sssom_serialize"), do: {:ok, AshGraphLaw.Capability.Sssom_serialize}
+  def module_for("imports_closure"), do: {:ok, AshGraphLaw.Capability.Imports_closure}
+  def module_for("iri"), do: {:ok, AshGraphLaw.Capability.Iri}
+  def module_for("datalog_evidence"), do: {:ok, AshGraphLaw.Capability.Datalog_evidence}
+  def module_for("datalog_check"), do: {:ok, AshGraphLaw.Capability.Datalog_check}
+  def module_for("datalog_strata"), do: {:ok, AshGraphLaw.Capability.Datalog_strata}
+  def module_for("n3_prove"), do: {:ok, AshGraphLaw.Capability.N3_prove}
+  def module_for("n3_check"), do: {:ok, AshGraphLaw.Capability.N3_check}
+  def module_for("entail_report"), do: {:ok, AshGraphLaw.Capability.Entail_report}
+  def module_for("reason_check"), do: {:ok, AshGraphLaw.Capability.Reason_check}
+  def module_for("entail_explain"), do: {:ok, AshGraphLaw.Capability.Entail_explain}
+  def module_for("shapes_lint"), do: {:ok, AshGraphLaw.Capability.Shapes_lint}
+  def module_for("shapes_profile"), do: {:ok, AshGraphLaw.Capability.Shapes_profile}
+  def module_for("shapes_rules"), do: {:ok, AshGraphLaw.Capability.Shapes_rules}
+  def module_for("shapes_compile"), do: {:ok, AshGraphLaw.Capability.Shapes_compile}
+  def module_for("shapes_emit"), do: {:ok, AshGraphLaw.Capability.Shapes_emit}
+  def module_for("shapes_import"), do: {:ok, AshGraphLaw.Capability.Shapes_import}
+  def module_for("sparql_update"), do: {:ok, AshGraphLaw.Capability.Sparql_update}
   def module_for(_name), do: :error
 
   @doc "All dialects in global order (RDF dialects first, then the others)."

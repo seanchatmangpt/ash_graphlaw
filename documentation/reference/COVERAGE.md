@@ -13,29 +13,54 @@ Every GraphLaw op and native module is either `GENERATED` by a pack artifact or
 
 | Kind | Subject | Status | Artifacts | Reason | Note |
 |---|---|---|---|---|---|
-| module | `LawState` | UNSUPPORTED | none | `generator-capability` | LawState parse/step behavior (law.rs) has no generator; typed data is projected by the pack model templates. |
-| module | `ReceiptStore` | UNSUPPORTED | none | `generator-capability` | ReceiptStore persistence and replay (receipt_store.rs) has no generator; Receipt data is projected by the pack model templates. |
-| module | `attest` | UNSUPPORTED | none | `generator-capability` | Lease signing and signature verification (attest.rs) has no generator; typed Lease/SignedLease/Attestation data is projected by the pack model templates. |
-| module | `capability_intake` | UNSUPPORTED | none | `generator-capability` | capability_intake admission flow has no generator. |
-| module | `hooks` | UNSUPPORTED | none | `generator-capability` | Knowledge-hook firing (hooks.rs, kh: vocabulary) has no generator; hook data is projected by the pack model templates. |
-| module | `plan` | UNSUPPORTED | none | `generator-capability` | Plan admission and atom-cap enforcement (plan.rs) has no generator; Plan/Action data is projected by the pack model templates. |
-| module | `policy` | UNSUPPORTED | none | `generator-capability` | Policy validation (policy.rs) has no generator; PolicyProblem/Entry data is projected by the pack model templates. |
-| module | `qualification` | UNSUPPORTED | none | `generator-capability` | Qualification court execution (qualification.rs) has no generator. |
-| module | `smon` | UNSUPPORTED | none | `generator-capability` | smon runtime monitoring (smon.rs) has no generator. |
-| op | `canonical` | GENERATED | capability_doc.md, result_struct.ex, capability_module.ex | none | none |
-| op | `capabilities` | GENERATED | capability_doc.md, result_struct.ex, capability_module.ex | none | none |
-| op | `convert` | GENERATED | capability_doc.md, result_struct.ex, capability_module.ex | none | none |
-| op | `datalog` | GENERATED | capability_doc.md, result_struct.ex, capability_module.ex | none | none |
-| op | `entail` | GENERATED | capability_doc.md, result_struct.ex, capability_module.ex | none | none |
-| op | `hooks` | GENERATED | capability_doc.md, result_struct.ex, capability_module.ex | none | none |
-| op | `law` | GENERATED | capability_doc.md, result_struct.ex, capability_module.ex | none | none |
-| op | `n3` | GENERATED | capability_doc.md, result_struct.ex, capability_module.ex | none | none |
-| op | `parse` | GENERATED | capability_doc.md, result_struct.ex, capability_module.ex | none | none |
-| op | `policy` | GENERATED | capability_doc.md, result_struct.ex, capability_module.ex | none | none |
-| op | `shacl` | GENERATED | capability_doc.md, result_struct.ex, capability_module.ex | none | none |
-| op | `shex` | GENERATED | capability_doc.md, result_struct.ex, capability_module.ex | none | none |
-| op | `sniff` | GENERATED | capability_doc.md, result_struct.ex, capability_module.ex | none | none |
-| op | `sparql` | GENERATED | capability_doc.md, result_struct.ex, capability_module.ex | none | none |
+| module | `LawState` | UNSUPPORTED | none | `generator-capability` | none |
+| module | `ReceiptStore` | UNSUPPORTED | none | `generator-capability` | none |
+| module | `attest` | UNSUPPORTED | none | `generator-capability` | none |
+| module | `capability_intake` | UNSUPPORTED | none | `generator-capability` | none |
+| module | `hooks` | UNSUPPORTED | none | `generator-capability` | none |
+| module | `plan` | UNSUPPORTED | none | `generator-capability` | none |
+| module | `policy` | UNSUPPORTED | none | `generator-capability` | none |
+| module | `qualification` | UNSUPPORTED | none | `generator-capability` | none |
+| module | `smon` | UNSUPPORTED | none | `generator-capability` | none |
+| op | `canonical` | GENERATED |  | none | none |
+| op | `capabilities` | GENERATED |  | none | none |
+| op | `carrier_decode` | GENERATED |  | none | none |
+| op | `carrier_project` | GENERATED |  | none | none |
+| op | `columnar_project` | GENERATED |  | none | none |
+| op | `columnar_read` | GENERATED |  | none | none |
+| op | `convert` | GENERATED |  | none | none |
+| op | `datalog` | GENERATED |  | none | none |
+| op | `datalog_check` | GENERATED |  | none | none |
+| op | `datalog_evidence` | GENERATED |  | none | none |
+| op | `datalog_strata` | GENERATED |  | none | none |
+| op | `dataset_statistics` | GENERATED |  | none | none |
+| op | `describe` | GENERATED |  | none | none |
+| op | `entail` | GENERATED |  | none | none |
+| op | `entail_explain` | GENERATED |  | none | none |
+| op | `entail_report` | GENERATED |  | none | none |
+| op | `hooks` | GENERATED |  | none | none |
+| op | `imports_closure` | GENERATED |  | none | none |
+| op | `iri` | GENERATED |  | none | none |
+| op | `law` | GENERATED |  | none | none |
+| op | `n3` | GENERATED |  | none | none |
+| op | `n3_check` | GENERATED |  | none | none |
+| op | `n3_prove` | GENERATED |  | none | none |
+| op | `parse` | GENERATED |  | none | none |
+| op | `policy` | GENERATED |  | none | none |
+| op | `reason_check` | GENERATED |  | none | none |
+| op | `shacl` | GENERATED |  | none | none |
+| op | `shapes_compile` | GENERATED |  | none | none |
+| op | `shapes_emit` | GENERATED |  | none | none |
+| op | `shapes_import` | GENERATED |  | none | none |
+| op | `shapes_lint` | GENERATED |  | none | none |
+| op | `shapes_profile` | GENERATED |  | none | none |
+| op | `shapes_rules` | GENERATED |  | none | none |
+| op | `shex` | GENERATED |  | none | none |
+| op | `sniff` | GENERATED |  | none | none |
+| op | `sparql` | GENERATED |  | none | none |
+| op | `sparql_update` | GENERATED |  | none | none |
+| op | `sssom_parse` | GENERATED |  | none | none |
+| op | `sssom_serialize` | GENERATED |  | none | none |
 
 ## See Also
 

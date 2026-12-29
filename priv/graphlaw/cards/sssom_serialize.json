@@ -1,0 +1,25 @@
+{
+  "name": "graphlaw-sssom_serialize",
+  "description": "Serialize a mapping set to SSSOM TSV. Authority boundary: served by the digest-pinned graphlaw.wasm host, SELECT/CONSTRUCT only - it derives and validates, never authorizes, never carries DO.",
+  "version": "26.12.29",
+  "skills": [
+    {
+      "id": "graphlaw.sssom_serialize.serialize",
+      "name": "GraphLaw sssom_serialize",
+      "description": "Serialize a mapping set to SSSOM TSV.",
+      "tags": [
+        "graphlaw",
+        "a2a-v1.0",
+        "select-construct-only",
+        "sssom_serialize"
+      ]
+    }
+  ],
+  "supportedInterfaces": [
+    {
+      "url": "https://graphlaw.dev/registry#op/sssom_serialize",
+      "protocolBinding": "HTTP+JSON",
+      "protocolVersion": "1.0"
+    }
+  ]
+}

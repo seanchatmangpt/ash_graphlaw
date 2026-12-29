@@ -8,7 +8,7 @@ sparql:
     # Feeds mix.exs, README, root API, ABI, manifest and test-helper templates.
     PREFIX glx: <https://graphlaw.dev/ash#>
 
-    SELECT ?package_version ?graphlaw_version ?abi_version ?wasm_sha256 ?wasm_asset ?wasm_url ?marketplace_sha ?ggen_sha
+    SELECT ?package_version ?graphlaw_version ?abi_version ?wasm_sha256 ?wasm_sha512 ?wasm_asset ?wasm_url ?marketplace_sha ?ggen_sha
            ?docs_url ?repository_url ?maintainer ?date_released ?coverage_threshold ?engine_release_tag
            ?popcorn_profile ?popcorn_reject_modules
     WHERE {
@@ -27,6 +27,7 @@ sparql:
         glx:dateReleased ?date_released ;
         glx:coverageThreshold ?coverage_threshold ;
         glx:engineReleaseTag ?engine_release_tag .
+      OPTIONAL { ?project glx:wasmSha512 ?wasm_sha512 . }
       OPTIONAL { ?project glx:popcornProfile ?popcorn_profile . }
       OPTIONAL { ?project glx:popcornRejectedModules ?popcorn_reject_modules . }
     }
@@ -151,11 +152,12 @@ defmodule AshGraphLaw.MixProject do
     end
   end
 
-  # The Popcorn build rejects the host modules above, but two compiled pure files keep pointing
-  # at them: the facade's `AshGraphLaw.Host.request/info` dispatch and `TwoStageLake`'s
-  # `CgapBridge.blake3_hash/1`. Those references are suppressed here (not edited in files this
-  # profile does not own); at runtime they die loudly with :undef -- the pure path is the engine
-  # seam (`AshGraphLaw.Engine`), which refuses with a typed `%AshGraphLaw.Refusal{}` instead.
+  # The Popcorn build rejects the host modules above; `AshGraphLaw.Engine`'s host-branch
+  # `AshGraphLaw.Host.request/info` dispatch still points at `AshGraphLaw.Host`, while
+  # `TwoStageLake` now uses direct `:crypto.hash(:sha512, ...)` instead of `CgapBridge`. Those
+  # references are suppressed here (not edited in files this profile does not own); at runtime
+  # they die loudly with :undef -- the pure path is the engine seam (`AshGraphLaw.Engine`),
+  # which refuses with a typed `%AshGraphLaw.Refusal{}` instead.
   defp elixirc_options do
     if fmam_popcorn?() do
       [

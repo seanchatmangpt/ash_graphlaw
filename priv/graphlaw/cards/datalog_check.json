@@ -1,0 +1,25 @@
+{
+  "name": "graphlaw-datalog_check",
+  "description": "SLG-tabled backward resolution of a goal; every answer proof is re-checked. Authority boundary: served by the digest-pinned graphlaw.wasm host, SELECT/CONSTRUCT only - it derives and validates, never authorizes, never carries DO.",
+  "version": "26.12.29",
+  "skills": [
+    {
+      "id": "graphlaw.datalog_check.check",
+      "name": "GraphLaw datalog_check",
+      "description": "SLG-tabled backward resolution of a goal; every answer proof is re-checked.",
+      "tags": [
+        "graphlaw",
+        "a2a-v1.0",
+        "select-construct-only",
+        "datalog_check"
+      ]
+    }
+  ],
+  "supportedInterfaces": [
+    {
+      "url": "https://graphlaw.dev/registry#op/datalog_check",
+      "protocolBinding": "HTTP+JSON",
+      "protocolVersion": "1.0"
+    }
+  ]
+}

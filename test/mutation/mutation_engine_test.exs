@@ -238,7 +238,8 @@ defmodule AshGraphLaw.MutationEngineTest do
             m,
             fn _applied ->
               send(test_pid, :mutant_live)
-              Process.sleep(:infinity) # sleep-ok: parks the owner process, coordinates nothing
+              # sleep-ok: parks the owner process, coordinates nothing
+              Process.sleep(:infinity)
             end,
             @apps
           )

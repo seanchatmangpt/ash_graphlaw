@@ -1,0 +1,25 @@
+{
+  "name": "graphlaw-n3_prove",
+  "description": "Run bounded N3 reasoning and return the proof as N3 text in the pe: vocabulary. Authority boundary: served by the digest-pinned graphlaw.wasm host, SELECT/CONSTRUCT only - it derives and validates, never authorizes, never carries DO.",
+  "version": "26.12.29",
+  "skills": [
+    {
+      "id": "graphlaw.n3_prove.prove",
+      "name": "GraphLaw n3_prove",
+      "description": "Run bounded N3 reasoning and return the proof as N3 text in the pe: vocabulary.",
+      "tags": [
+        "graphlaw",
+        "a2a-v1.0",
+        "select-construct-only",
+        "n3_prove"
+      ]
+    }
+  ],
+  "supportedInterfaces": [
+    {
+      "url": "https://graphlaw.dev/registry#op/n3_prove",
+      "protocolBinding": "HTTP+JSON",
+      "protocolVersion": "1.0"
+    }
+  ]
+}

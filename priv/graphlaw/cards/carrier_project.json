@@ -1,0 +1,25 @@
+{
+  "name": "graphlaw-carrier_project",
+  "description": "Project YAML/JSON/TOML/Markdown source into a lossless RDF byte cover and prove the round trip. Authority boundary: served by the digest-pinned graphlaw.wasm host, SELECT/CONSTRUCT only - it derives and validates, never authorizes, never carries DO.",
+  "version": "26.12.29",
+  "skills": [
+    {
+      "id": "graphlaw.carrier_project.project",
+      "name": "GraphLaw carrier_project",
+      "description": "Project YAML/JSON/TOML/Markdown source into a lossless RDF byte cover and prove the round trip.",
+      "tags": [
+        "graphlaw",
+        "a2a-v1.0",
+        "select-construct-only",
+        "carrier_project"
+      ]
+    }
+  ],
+  "supportedInterfaces": [
+    {
+      "url": "https://graphlaw.dev/registry#op/carrier_project",
+      "protocolBinding": "HTTP+JSON",
+      "protocolVersion": "1.0"
+    }
+  ]
+}

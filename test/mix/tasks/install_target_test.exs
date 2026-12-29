@@ -138,7 +138,7 @@ defmodule Mix.Tasks.AshGraphlaw.InstallTargetTest do
       formatter = source_content(igniter, ".formatter.exs")
       assert formatter =~ ":ash_graphlaw"
       assert formatter =~ "AshGraphLaw.Formatter"
-      assert source_content(igniter, "mix.exs") =~ ~r/\{:wasmex,\s*"~> 0\.15/
+      assert source_content(igniter, "mix.exs") =~ ~r/\{:wasmex,\s*"(?:~> 0\.15|>= 0\.15\.1)/
     end
   end
 
@@ -168,7 +168,7 @@ defmodule Mix.Tasks.AshGraphlaw.InstallTargetTest do
       formatter = source_content(igniter, ".formatter.exs")
       assert formatter =~ ":ash_graphlaw"
       assert formatter =~ "AshGraphLaw.Formatter"
-      assert source_content(igniter, "mix.exs") =~ ~r/\{:wasmex,\s*"~> 0\.15/
+      assert source_content(igniter, "mix.exs") =~ ~r/\{:wasmex,\s*"(?:~> 0\.15|>= 0\.15\.1)/
     end
 
     test "a second run over the applied result changes nothing" do

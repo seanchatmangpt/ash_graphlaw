@@ -59,11 +59,15 @@ defmodule AshGraphLaw.Test.Case do
   @doc "True when the real engine is present AND passes the engine admission gate (digest pin)."
   @spec wasm_available?() :: boolean()
   def wasm_available? do
-    with {:ok, bytes} <- File.read(wasm_path()),
-         {:ok, _} <- AshGraphLaw.EngineLoad.admit(bytes, []) do
-      true
-    else
-      _ -> false
+    case File.read(wasm_path()) do
+      {:ok, bytes} ->
+        case AshGraphLaw.EngineLoad.admit(bytes, []) do
+          {:ok, _admitted} -> true
+          {:error, _refusal} -> false
+        end
+
+      {:error, _reason} ->
+        false
     end
   end
 

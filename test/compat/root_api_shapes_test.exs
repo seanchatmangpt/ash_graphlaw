@@ -99,7 +99,7 @@ defmodule AshGraphLaw.Compat.RootApiShapesTest do
       assert Map.get(caps, "abi_version", 1) == 1
       assert is_binary(caps["crate"])
       assert Enum.take(caps["ops"], 13) == @legacy_ops
-      assert (caps["ops"] -- @legacy_ops) in [[], ["policy"]]
+      assert (caps["ops"] -- @legacy_ops) in [[], ["policy"], AshGraphLaw.Capability.Registry.names() -- @legacy_ops]
       assert caps["rdf_dialects"] == @rdf_dialects
       assert caps["other_dialects"] == @other_dialects
 
@@ -111,9 +111,9 @@ defmodule AshGraphLaw.Compat.RootApiShapesTest do
       assert legacy -- Map.keys(caps) == []
     end
 
-    test "capabilities/1 lists 13 ops on a pre-v26.9.29 engine and 14 from v26.9.29", %{server: s} do
+    test "capabilities/1 lists 13 ops pre-v26.9.29, 14 in v26.9.29..v26.11.25, and 39 from v26.12.29", %{server: s} do
       assert {:ok, %{"ops" => ops}} = AshGraphLaw.capabilities(server: s)
-      assert length(ops) in [13, 14]
+      assert length(ops) in [13, 14, length(AshGraphLaw.Capability.Registry.names())]
     end
 
     test "sniff/3: {:ok, %{\"dialect\", \"engine\"}} with and without a hint; garbage is a typed refusal", %{server: s} do

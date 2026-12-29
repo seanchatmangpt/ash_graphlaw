@@ -36,18 +36,26 @@ defmodule AshGraphLaw.Capability.CanonicalJSON do
     "sha512:" <> Base.encode16(:crypto.hash(:sha512, encode(term)), case: :lower)
   end
 
+  @zero_sha512_hex String.duplicate("0", 128)
+
   @doc """
   Validates that `digest` is a full 128-char lowercase hex `sha512:` digest.
   Fails closed (raises `ArgumentError`) on disallowed non-sha512 prefixes, truncated 64-hex
-  digests, or any non-canonical form.
+  digests, all-zero digests, or any non-canonical form.
   """
   @spec validate_sha512_digest!(term()) :: String.t()
   def validate_sha512_digest!("sha512:" <> hex = digest) when byte_size(hex) == 128 do
-    if Regex.match?(~r/\A[0-9a-f]{128}\z/, hex) do
-      digest
-    else
-      raise ArgumentError,
-        message: "invalid sha512 digest #{inspect(digest)}; expected 128 lowercase hex chars"
+    cond do
+      hex == @zero_sha512_hex ->
+        raise ArgumentError,
+          message: "invalid sha512 digest #{inspect(digest)}; all-zero digest is forbidden"
+
+      Regex.match?(~r/\A[0-9a-f]{128}\z/, hex) ->
+        digest
+
+      true ->
+        raise ArgumentError,
+          message: "invalid sha512 digest #{inspect(digest)}; expected 128 lowercase hex chars"
     end
   end
 
@@ -56,65 +64,25 @@ defmodule AshGraphLaw.Capability.CanonicalJSON do
       message: "invalid sha512 digest #{inspect(other)}; expected \"sha512:\" followed by 128 lowercase hex chars"
   end
 
-  # Default digest helper uses OTP `:crypto.hash(:sha512, ...)` (128 lowercase hex chars, ABI v2).
-  # `config :ash_graphlaw, :blake3_hasher` may override it with `nil`, a 1-arity fun, or `{m, f, a}`
-  # returning 128 lowercase hex chars.
-
-  @doc ~s|Legacy compatibility entrypoint returning `"sha512:<128-hex>"` of the canonical bytes of `term` via OTP `:crypto.hash(:sha512, ...)`.|
-  @spec blake3(json()) :: String.t()
-  def blake3(term) do
-    bytes = encode(term)
-
-    case Application.get_env(:ash_graphlaw, :blake3_hasher, :default) do
-      :default ->
-        "sha512:" <> Base.encode16(:crypto.hash(:sha512, bytes), case: :lower)
-
-      nil ->
-        raise ArgumentError, message: no_hasher_message()
-
-      fun when is_function(fun, 1) ->
-        wrap_digest(fun.(bytes))
-
-      {m, f, a} when is_atom(m) and is_atom(f) and is_list(a) ->
-        wrap_digest(apply(m, f, [bytes | a]))
-    end
-  end
-
-  # A hasher result that is not the canonical 128-char lowercase hex form is a loud error, never
-  # a silently wrapped fake digest.
-  defp wrap_digest(digest) when is_binary(digest) do
-    if Regex.match?(~r/\A[0-9a-f]{128}\z/, digest) do
-      "sha512:" <> digest
-    else
-      raise ArgumentError,
-        message: "the injected hasher returned #{inspect(digest)}; expected 128 lowercase hex chars"
-    end
-  end
-
-  defp wrap_digest(other) do
-    raise ArgumentError,
-      message: "the injected hasher returned #{inspect(other)}; expected a 128-char lowercase hex string"
-  end
-
-  defp no_hasher_message do
-    "no hasher is available: none is " <>
-      "injected; set config :ash_graphlaw, :blake3_hasher to a 1-arity fun or {m, f, a} " <>
-      "taking the canonical bytes and returning the 128-char lowercase hex sha512 digest"
-  end
+  @banned_digest_keys MapSet.new(["registry_blake3", "surface_blake3"])
 
   @doc """
   Registry digest: `sha512/1` of the registry document with the `"registry_sha512"` key removed
-  (ABI v2); falls back to `blake3/1` for legacy `"registry_blake3"` or `sha256/1` for
-  `"registry_sha256"`.
+  (ABI v2), or `sha256/1` with `"registry_sha256"` removed. Raises `ArgumentError` (`0xE820`)
+  if banned `"registry_blake3"` / `"surface_blake3"` keys (including atom, case-folded, or
+  whitespace-padded variants) are present.
   """
   @spec digest(map()) :: String.t()
+  def digest(%_{} = struct) do
+    raise ArgumentError, "canonical JSON cannot encode #{inspect(struct)}"
+  end
+
   def digest(registry) when is_map(registry) do
+    reject_banned_digest_keys!(registry)
+
     cond do
       Map.has_key?(registry, "registry_sha512") or Map.has_key?(registry, :registry_sha512) ->
         registry |> Map.drop(["registry_sha512", :registry_sha512]) |> sha512()
-
-      Map.has_key?(registry, "registry_blake3") or Map.has_key?(registry, :registry_blake3) ->
-        registry |> Map.drop(["registry_blake3", :registry_blake3]) |> blake3()
 
       true ->
         registry |> Map.drop(["registry_sha256", :registry_sha256]) |> sha256()
@@ -126,9 +94,17 @@ defmodule AshGraphLaw.Capability.CanonicalJSON do
   `%{"abi_version", "ops", "other_dialects", "rdf_dialects"}` extracted from a `capabilities`
   response or a registry document (string or atom keys). Op and dialect entries may be names
   or maps carrying a `name`. Absent members contribute `[]` (`abi_version` contributes `nil`).
+  Raises `ArgumentError` (`0xE820`) if banned `"surface_blake3"` / `"registry_blake3"` keys
+  (including atom, case-folded, or whitespace-padded variants) are present.
   """
   @spec surface_digest(map()) :: String.t()
+  def surface_digest(%_{} = struct) do
+    raise ArgumentError, "canonical JSON cannot encode #{inspect(struct)}"
+  end
+
   def surface_digest(source) when is_map(source) do
+    reject_banned_digest_keys!(source)
+
     surface = %{
       "abi_version" => fetch(source, "abi_version"),
       "ops" => names(fetch(source, "ops")),
@@ -137,21 +113,71 @@ defmodule AshGraphLaw.Capability.CanonicalJSON do
     }
 
     has_sha512? = Map.has_key?(source, "surface_sha512") or Map.has_key?(source, :surface_sha512)
-    has_blake3? = Map.has_key?(source, "surface_blake3") or Map.has_key?(source, :surface_blake3)
     has_sha256? = Map.has_key?(source, "surface_sha256") or Map.has_key?(source, :surface_sha256)
 
     cond do
       has_sha512? -> sha512(surface)
-      has_blake3? -> blake3(surface)
       has_sha256? -> sha256(surface)
       true -> sha512(surface)
     end
   end
 
+  defp reject_banned_digest_keys!(map) when is_map(map) and not is_struct(map) do
+    Enum.each(map, fn {key, value} ->
+      normalized = normalize_banned_key(key)
+
+      if normalized != nil and MapSet.member?(@banned_digest_keys, normalized) do
+        raise ArgumentError,
+          message: "0xE820: banned digest key rejected (#{inspect(key)})"
+      end
+
+      reject_banned_digest_keys!(value)
+    end)
+  end
+
+  defp reject_banned_digest_keys!([head | tail]) do
+    reject_banned_digest_keys!(head)
+    reject_banned_digest_keys!(tail)
+  end
+
+  defp reject_banned_digest_keys!(_other), do: :ok
+
+  defp normalize_banned_key(key) when is_binary(key) do
+    if String.valid?(key) do
+      key
+      |> String.downcase()
+      |> String.replace(~r/[\s\p{Cc}\p{Cf}]+/u, "")
+    else
+      nil
+    end
+  end
+
+  defp normalize_banned_key(key) when is_atom(key) do
+    key
+    |> Atom.to_string()
+    |> normalize_banned_key()
+  end
+
+  defp normalize_banned_key(_other), do: nil
+
   defp fetch(map, key) do
-    case Map.fetch(map, key) do
-      {:ok, value} -> value
-      :error -> Map.get(map, atom_key(key))
+    atom = atom_key(key)
+    has_str? = Map.has_key?(map, key)
+    has_atom? = Map.has_key?(map, atom)
+
+    cond do
+      has_str? and has_atom? ->
+        raise ArgumentError,
+              "canonical JSON duplicate key after atom/string normalization: #{inspect(key)}"
+
+      has_str? ->
+        Map.fetch!(map, key)
+
+      has_atom? ->
+        Map.fetch!(map, atom)
+
+      true ->
+        nil
     end
   end
 
@@ -160,16 +186,37 @@ defmodule AshGraphLaw.Capability.CanonicalJSON do
   defp atom_key("other_dialects"), do: :other_dialects
   defp atom_key("rdf_dialects"), do: :rdf_dialects
 
-  defp names(list) when is_list(list), do: Enum.map(list, &name/1)
+  defp names(list) when is_list(list), do: map_proper_list(list, &name/1)
   defp names(_), do: []
 
-  defp name(%{} = entry), do: fetch_name(entry)
+  defp map_proper_list([], _fun), do: []
+  defp map_proper_list([head | tail], fun) when is_list(tail), do: [fun.(head) | map_proper_list(tail, fun)]
+
+  defp map_proper_list([_head | tail], _fun) do
+    raise ArgumentError, "canonical JSON cannot encode improper list tail: #{inspect(tail)}"
+  end
+
+  defp name(%{} = entry) when not is_struct(entry), do: fetch_name(entry)
+  defp name(%_{} = struct), do: raise(ArgumentError, "canonical JSON cannot encode #{inspect(struct)}")
   defp name(other), do: other
 
   defp fetch_name(entry) do
-    case Map.fetch(entry, "name") do
-      {:ok, value} -> value
-      :error -> Map.get(entry, :name)
+    has_str? = Map.has_key?(entry, "name")
+    has_atom? = Map.has_key?(entry, :name)
+
+    cond do
+      has_str? and has_atom? ->
+        raise ArgumentError,
+              "canonical JSON duplicate key after atom/string normalization: \"name\""
+
+      has_str? ->
+        Map.fetch!(entry, "name")
+
+      has_atom? ->
+        Map.fetch!(entry, :name)
+
+      true ->
+        nil
     end
   end
 
@@ -177,21 +224,33 @@ defmodule AshGraphLaw.Capability.CanonicalJSON do
   defp enc(true), do: "true"
   defp enc(false), do: "false"
   defp enc(int) when is_integer(int), do: Integer.to_string(int)
-  defp enc(bin) when is_binary(bin), do: [?", escape(bin, []), ?"]
+
+  defp enc(bin) when is_binary(bin) do
+    if String.valid?(bin) do
+      [?", escape(bin, []), ?"]
+    else
+      raise ArgumentError, "canonical JSON string must be valid UTF-8: #{inspect(bin)}"
+    end
+  end
 
   defp enc(float) when is_float(float) do
     raise ArgumentError, "canonical JSON has no float encoding: #{inspect(float)}"
   end
 
   defp enc(list) when is_list(list) do
-    [?[, list |> Enum.map(&enc/1) |> Enum.intersperse(?,), ?]]
+    [?[, enc_list(list), ?]]
   end
 
-  defp enc(%{} = map) do
-    body =
+  defp enc(%{} = map) when not is_struct(map) do
+    pairs =
       map
       |> Enum.map(fn {key, value} -> {key_string(key), value} end)
       |> Enum.sort_by(&elem(&1, 0))
+
+    check_unique_keys!(pairs)
+
+    body =
+      pairs
       |> Enum.map(fn {key, value} -> [enc(key), ?:, enc(value)] end)
       |> Enum.intersperse(?,)
 
@@ -201,6 +260,22 @@ defmodule AshGraphLaw.Capability.CanonicalJSON do
   defp enc(other) do
     raise ArgumentError, "canonical JSON cannot encode #{inspect(other)}"
   end
+
+  defp enc_list([]), do: []
+  defp enc_list([head]), do: [enc(head)]
+  defp enc_list([head | tail]) when is_list(tail), do: [enc(head), ?, | enc_list(tail)]
+
+  defp enc_list([_head | tail]) do
+    raise ArgumentError, "canonical JSON cannot encode improper list tail: #{inspect(tail)}"
+  end
+
+  defp check_unique_keys!([{key, _}, {key, _} | _]) do
+    raise ArgumentError,
+          "canonical JSON duplicate key after atom/string normalization: #{inspect(key)}"
+  end
+
+  defp check_unique_keys!([_ | rest]), do: check_unique_keys!(rest)
+  defp check_unique_keys!([]), do: :ok
 
   defp key_string(key) when is_binary(key), do: key
   defp key_string(key) when is_atom(key) and not is_nil(key), do: Atom.to_string(key)

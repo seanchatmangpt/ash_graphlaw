@@ -4,7 +4,7 @@
 
 defmodule AshGraphLaw do
   @moduledoc """
-  Ash/BEAM membrane over GraphLaw's WASI ABI 1 (release v26.11.25).
+  Ash/BEAM membrane over GraphLaw's WASI ABI 1 (release v26.12.29).
 
   GraphLaw derives and validates; it never authorizes. This library transports requests
   to the pinned `graphlaw.wasm` engine and projects the outcome as typed values:
@@ -37,7 +37,7 @@ defmodule AshGraphLaw do
   alias AshGraphLaw.{Admitted, Engine, Refusal}
 
   @abi_version 1
-  @graphlaw_release "26.11.25"
+  @graphlaw_release "26.12.29"
   @auth_keys [:signed_lease, :trusted_keys, :max_skew_secs, :lease, :unverified_lease, :now_unix]
 
   @typedoc "Data payload: a bare text string or an engine data spec map (`text`, `dialect`)."
@@ -247,6 +247,331 @@ defmodule AshGraphLaw do
   @doc "Like `policy/2` but raises `AshGraphLaw.Error.Refused` on refusal."
   @spec policy!(keyword() | map(), opts()) :: term()
   defdelegate policy!(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc """
+  Typed `carrier_project` capability: Project YAML/JSON/TOML/Markdown source into a lossless RDF byte cover and prove the round trip.
+
+  `args` is a keyword list or map of the registry request fields; `opts` are the same
+  options `call/2` takes. See `AshGraphLaw.Capability.Carrier_project`.
+  """
+  @spec carrier_project(keyword() | map(), opts()) :: {:ok, term()} | {:error, Refusal.t()}
+  defdelegate carrier_project(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc "Like `carrier_project/2` but raises `AshGraphLaw.Error.Refused` on refusal."
+  @spec carrier_project!(keyword() | map(), opts()) :: term()
+  defdelegate carrier_project!(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc """
+  Typed `carrier_decode` capability: Reconstruct source bytes from a carrier cover.
+
+  `args` is a keyword list or map of the registry request fields; `opts` are the same
+  options `call/2` takes. See `AshGraphLaw.Capability.Carrier_decode`.
+  """
+  @spec carrier_decode(keyword() | map(), opts()) :: {:ok, term()} | {:error, Refusal.t()}
+  defdelegate carrier_decode(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc "Like `carrier_decode/2` but raises `AshGraphLaw.Error.Refused` on refusal."
+  @spec carrier_decode!(keyword() | map(), opts()) :: term()
+  defdelegate carrier_decode!(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc """
+  Typed `columnar_project` capability: Write a dataset as five in-memory Parquet tables plus a source manifest.
+
+  `args` is a keyword list or map of the registry request fields; `opts` are the same
+  options `call/2` takes. See `AshGraphLaw.Capability.Columnar_project`.
+  """
+  @spec columnar_project(keyword() | map(), opts()) :: {:ok, term()} | {:error, Refusal.t()}
+  defdelegate columnar_project(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc "Like `columnar_project/2` but raises `AshGraphLaw.Error.Refused` on refusal."
+  @spec columnar_project!(keyword() | map(), opts()) :: term()
+  defdelegate columnar_project!(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc """
+  Typed `columnar_read` capability: Read five base64 Parquet tables back to N-Quads.
+
+  `args` is a keyword list or map of the registry request fields; `opts` are the same
+  options `call/2` takes. See `AshGraphLaw.Capability.Columnar_read`.
+  """
+  @spec columnar_read(keyword() | map(), opts()) :: {:ok, term()} | {:error, Refusal.t()}
+  defdelegate columnar_read(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc "Like `columnar_read/2` but raises `AshGraphLaw.Error.Refused` on refusal."
+  @spec columnar_read!(keyword() | map(), opts()) :: term()
+  defdelegate columnar_read!(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc """
+  Typed `describe` capability: Symmetric concise bounded description of a subject.
+
+  `args` is a keyword list or map of the registry request fields; `opts` are the same
+  options `call/2` takes. See `AshGraphLaw.Capability.Describe`.
+  """
+  @spec describe(keyword() | map(), opts()) :: {:ok, term()} | {:error, Refusal.t()}
+  defdelegate describe(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc "Like `describe/2` but raises `AshGraphLaw.Error.Refused` on refusal."
+  @spec describe!(keyword() | map(), opts()) :: term()
+  defdelegate describe!(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc """
+  Typed `dataset_statistics` capability: Term, subject, predicate, object and graph statistics of a dataset.
+
+  `args` is a keyword list or map of the registry request fields; `opts` are the same
+  options `call/2` takes. See `AshGraphLaw.Capability.Dataset_statistics`.
+  """
+  @spec dataset_statistics(keyword() | map(), opts()) :: {:ok, term()} | {:error, Refusal.t()}
+  defdelegate dataset_statistics(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc "Like `dataset_statistics/2` but raises `AshGraphLaw.Error.Refused` on refusal."
+  @spec dataset_statistics!(keyword() | map(), opts()) :: term()
+  defdelegate dataset_statistics!(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc """
+  Typed `sssom_parse` capability: Parse SSSOM TSV into a mapping set with validation diagnostics.
+
+  `args` is a keyword list or map of the registry request fields; `opts` are the same
+  options `call/2` takes. See `AshGraphLaw.Capability.Sssom_parse`.
+  """
+  @spec sssom_parse(keyword() | map(), opts()) :: {:ok, term()} | {:error, Refusal.t()}
+  defdelegate sssom_parse(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc "Like `sssom_parse/2` but raises `AshGraphLaw.Error.Refused` on refusal."
+  @spec sssom_parse!(keyword() | map(), opts()) :: term()
+  defdelegate sssom_parse!(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc """
+  Typed `sssom_serialize` capability: Serialize a mapping set to SSSOM TSV.
+
+  `args` is a keyword list or map of the registry request fields; `opts` are the same
+  options `call/2` takes. See `AshGraphLaw.Capability.Sssom_serialize`.
+  """
+  @spec sssom_serialize(keyword() | map(), opts()) :: {:ok, term()} | {:error, Refusal.t()}
+  defdelegate sssom_serialize(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc "Like `sssom_serialize/2` but raises `AshGraphLaw.Error.Refused` on refusal."
+  @spec sssom_serialize!(keyword() | map(), opts()) :: term()
+  defdelegate sssom_serialize!(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc """
+  Typed `imports_closure` capability: Compute the owl:imports closure over caller-supplied documents (offline only).
+
+  `args` is a keyword list or map of the registry request fields; `opts` are the same
+  options `call/2` takes. See `AshGraphLaw.Capability.Imports_closure`.
+  """
+  @spec imports_closure(keyword() | map(), opts()) :: {:ok, term()} | {:error, Refusal.t()}
+  defdelegate imports_closure(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc "Like `imports_closure/2` but raises `AshGraphLaw.Error.Refused` on refusal."
+  @spec imports_closure!(keyword() | map(), opts()) :: term()
+  defdelegate imports_closure!(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc """
+  Typed `iri` capability: RFC 3986/3987 parse, normalize, resolve, CURIE expand/compact, host and BCP 47 langtag batch actions.
+
+  `args` is a keyword list or map of the registry request fields; `opts` are the same
+  options `call/2` takes. See `AshGraphLaw.Capability.Iri`.
+  """
+  @spec iri(keyword() | map(), opts()) :: {:ok, term()} | {:error, Refusal.t()}
+  defdelegate iri(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc "Like `iri/2` but raises `AshGraphLaw.Error.Refused` on refusal."
+  @spec iri!(keyword() | map(), opts()) :: term()
+  defdelegate iri!(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc """
+  Typed `datalog_evidence` capability: Semi-naive Datalog with per-row search-completeness evidence.
+
+  `args` is a keyword list or map of the registry request fields; `opts` are the same
+  options `call/2` takes. See `AshGraphLaw.Capability.Datalog_evidence`.
+  """
+  @spec datalog_evidence(keyword() | map(), opts()) :: {:ok, term()} | {:error, Refusal.t()}
+  defdelegate datalog_evidence(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc "Like `datalog_evidence/2` but raises `AshGraphLaw.Error.Refused` on refusal."
+  @spec datalog_evidence!(keyword() | map(), opts()) :: term()
+  defdelegate datalog_evidence!(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc """
+  Typed `datalog_check` capability: SLG-tabled backward resolution of a goal; every answer proof is re-checked.
+
+  `args` is a keyword list or map of the registry request fields; `opts` are the same
+  options `call/2` takes. See `AshGraphLaw.Capability.Datalog_check`.
+  """
+  @spec datalog_check(keyword() | map(), opts()) :: {:ok, term()} | {:error, Refusal.t()}
+  defdelegate datalog_check(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc "Like `datalog_check/2` but raises `AshGraphLaw.Error.Refused` on refusal."
+  @spec datalog_check!(keyword() | map(), opts()) :: term()
+  defdelegate datalog_check!(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc """
+  Typed `datalog_strata` capability: Predicate stratification of a Datalog rule program.
+
+  `args` is a keyword list or map of the registry request fields; `opts` are the same
+  options `call/2` takes. See `AshGraphLaw.Capability.Datalog_strata`.
+  """
+  @spec datalog_strata(keyword() | map(), opts()) :: {:ok, term()} | {:error, Refusal.t()}
+  defdelegate datalog_strata(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc "Like `datalog_strata/2` but raises `AshGraphLaw.Error.Refused` on refusal."
+  @spec datalog_strata!(keyword() | map(), opts()) :: term()
+  defdelegate datalog_strata!(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc """
+  Typed `n3_prove` capability: Run bounded N3 reasoning and return the proof as N3 text in the pe: vocabulary.
+
+  `args` is a keyword list or map of the registry request fields; `opts` are the same
+  options `call/2` takes. See `AshGraphLaw.Capability.N3_prove`.
+  """
+  @spec n3_prove(keyword() | map(), opts()) :: {:ok, term()} | {:error, Refusal.t()}
+  defdelegate n3_prove(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc "Like `n3_prove/2` but raises `AshGraphLaw.Error.Refused` on refusal."
+  @spec n3_prove!(keyword() | map(), opts()) :: term()
+  defdelegate n3_prove!(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc """
+  Typed `n3_check` capability: Re-perform every step of an N3 proof against its source under the hardened CheckPolicy.
+
+  `args` is a keyword list or map of the registry request fields; `opts` are the same
+  options `call/2` takes. See `AshGraphLaw.Capability.N3_check`.
+  """
+  @spec n3_check(keyword() | map(), opts()) :: {:ok, term()} | {:error, Refusal.t()}
+  defdelegate n3_check(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc "Like `n3_check/2` but raises `AshGraphLaw.Error.Refused` on refusal."
+  @spec n3_check!(keyword() | map(), opts()) :: term()
+  defdelegate n3_check!(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc """
+  Typed `entail_report` capability: Materialize an entailment regime and return the full ReasoningReport.
+
+  `args` is a keyword list or map of the registry request fields; `opts` are the same
+  options `call/2` takes. See `AshGraphLaw.Capability.Entail_report`.
+  """
+  @spec entail_report(keyword() | map(), opts()) :: {:ok, term()} | {:error, Refusal.t()}
+  defdelegate entail_report(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc "Like `entail_report/2` but raises `AshGraphLaw.Error.Refused` on refusal."
+  @spec entail_report!(keyword() | map(), opts()) :: term()
+  defdelegate entail_report!(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc """
+  Typed `reason_check` capability: Description-Logic reasoner services, each with its DlCertificate.
+
+  `args` is a keyword list or map of the registry request fields; `opts` are the same
+  options `call/2` takes. See `AshGraphLaw.Capability.Reason_check`.
+  """
+  @spec reason_check(keyword() | map(), opts()) :: {:ok, term()} | {:error, Refusal.t()}
+  defdelegate reason_check(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc "Like `reason_check/2` but raises `AshGraphLaw.Error.Refused` on refusal."
+  @spec reason_check!(keyword() | map(), opts()) :: term()
+  defdelegate reason_check!(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc """
+  Typed `entail_explain` capability: A re-checked ChaseProof for one conclusion triple.
+
+  `args` is a keyword list or map of the registry request fields; `opts` are the same
+  options `call/2` takes. See `AshGraphLaw.Capability.Entail_explain`.
+  """
+  @spec entail_explain(keyword() | map(), opts()) :: {:ok, term()} | {:error, Refusal.t()}
+  defdelegate entail_explain(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc "Like `entail_explain/2` but raises `AshGraphLaw.Error.Refused` on refusal."
+  @spec entail_explain!(keyword() | map(), opts()) :: term()
+  defdelegate entail_explain!(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc """
+  Typed `shapes_lint` capability: Cold certify report for a SHACL shapes graph.
+
+  `args` is a keyword list or map of the registry request fields; `opts` are the same
+  options `call/2` takes. See `AshGraphLaw.Capability.Shapes_lint`.
+  """
+  @spec shapes_lint(keyword() | map(), opts()) :: {:ok, term()} | {:error, Refusal.t()}
+  defdelegate shapes_lint(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc "Like `shapes_lint/2` but raises `AshGraphLaw.Error.Refused` on refusal."
+  @spec shapes_lint!(keyword() | map(), opts()) :: term()
+  defdelegate shapes_lint!(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc """
+  Typed `shapes_profile` capability: Dated SHACL law identities and optional SPARQL query admission under a law.
+
+  `args` is a keyword list or map of the registry request fields; `opts` are the same
+  options `call/2` takes. See `AshGraphLaw.Capability.Shapes_profile`.
+  """
+  @spec shapes_profile(keyword() | map(), opts()) :: {:ok, term()} | {:error, Refusal.t()}
+  defdelegate shapes_profile(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc "Like `shapes_profile/2` but raises `AshGraphLaw.Error.Refused` on refusal."
+  @spec shapes_profile!(keyword() | map(), opts()) :: term()
+  defdelegate shapes_profile!(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc """
+  Typed `shapes_rules` capability: Run the SHACL-AF rule processor under explicit resource limits.
+
+  `args` is a keyword list or map of the registry request fields; `opts` are the same
+  options `call/2` takes. See `AshGraphLaw.Capability.Shapes_rules`.
+  """
+  @spec shapes_rules(keyword() | map(), opts()) :: {:ok, term()} | {:error, Refusal.t()}
+  defdelegate shapes_rules(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc "Like `shapes_rules/2` but raises `AshGraphLaw.Error.Refused` on refusal."
+  @spec shapes_rules!(keyword() | map(), opts()) :: term()
+  defdelegate shapes_rules!(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc """
+  Typed `shapes_compile` capability: Ontology-aware SHACL to JSON Schema/OpenAPI compilation with coverage manifest.
+
+  `args` is a keyword list or map of the registry request fields; `opts` are the same
+  options `call/2` takes. See `AshGraphLaw.Capability.Shapes_compile`.
+  """
+  @spec shapes_compile(keyword() | map(), opts()) :: {:ok, term()} | {:error, Refusal.t()}
+  defdelegate shapes_compile(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc "Like `shapes_compile/2` but raises `AshGraphLaw.Error.Refused` on refusal."
+  @spec shapes_compile!(keyword() | map(), opts()) :: term()
+  defdelegate shapes_compile!(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc """
+  Typed `shapes_emit` capability: Compile shapes then project to LinkML, TypeScript, GraphQL or Pydantic.
+
+  `args` is a keyword list or map of the registry request fields; `opts` are the same
+  options `call/2` takes. See `AshGraphLaw.Capability.Shapes_emit`.
+  """
+  @spec shapes_emit(keyword() | map(), opts()) :: {:ok, term()} | {:error, Refusal.t()}
+  defdelegate shapes_emit(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc "Like `shapes_emit/2` but raises `AshGraphLaw.Error.Refused` on refusal."
+  @spec shapes_emit!(keyword() | map(), opts()) :: term()
+  defdelegate shapes_emit!(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc """
+  Typed `shapes_import` capability: Import JSON Schema or LinkML back to SHACL shapes.
+
+  `args` is a keyword list or map of the registry request fields; `opts` are the same
+  options `call/2` takes. See `AshGraphLaw.Capability.Shapes_import`.
+  """
+  @spec shapes_import(keyword() | map(), opts()) :: {:ok, term()} | {:error, Refusal.t()}
+  defdelegate shapes_import(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc "Like `shapes_import/2` but raises `AshGraphLaw.Error.Refused` on refusal."
+  @spec shapes_import!(keyword() | map(), opts()) :: term()
+  defdelegate shapes_import!(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc """
+  Typed `sparql_update` capability: Atomic SPARQL 1.1 Update over the in-memory dataset; LOAD and SERVICE are refused.
+
+  `args` is a keyword list or map of the registry request fields; `opts` are the same
+  options `call/2` takes. See `AshGraphLaw.Capability.Sparql_update`.
+  """
+  @spec sparql_update(keyword() | map(), opts()) :: {:ok, term()} | {:error, Refusal.t()}
+  defdelegate sparql_update(args, opts \\ []), to: AshGraphLaw.Capability.API
+
+  @doc "Like `sparql_update/2` but raises `AshGraphLaw.Error.Refused` on refusal."
+  @spec sparql_update!(keyword() | map(), opts()) :: term()
+  defdelegate sparql_update!(args, opts \\ []), to: AshGraphLaw.Capability.API
 
   # The engine seam: on the host build this is the Wasmex pool/host exactly as before; under
   # the Popcorn profile (FMAM_POPCORN=1) with no engine configured it returns the typed

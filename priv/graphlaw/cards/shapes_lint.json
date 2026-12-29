@@ -1,0 +1,25 @@
+{
+  "name": "graphlaw-shapes_lint",
+  "description": "Cold certify report for a SHACL shapes graph. Authority boundary: served by the digest-pinned graphlaw.wasm host, SELECT/CONSTRUCT only - it derives and validates, never authorizes, never carries DO.",
+  "version": "26.12.29",
+  "skills": [
+    {
+      "id": "graphlaw.shapes_lint.lint",
+      "name": "GraphLaw shapes_lint",
+      "description": "Cold certify report for a SHACL shapes graph.",
+      "tags": [
+        "graphlaw",
+        "a2a-v1.0",
+        "select-construct-only",
+        "shapes_lint"
+      ]
+    }
+  ],
+  "supportedInterfaces": [
+    {
+      "url": "https://graphlaw.dev/registry#op/shapes_lint",
+      "protocolBinding": "HTTP+JSON",
+      "protocolVersion": "1.0"
+    }
+  ]
+}

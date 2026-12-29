@@ -163,13 +163,56 @@ defmodule AshGraphLaw.WasmConfig do
   @doc "The pinned engine SHA-256 (`artifact.sha256`), or `nil` when the manifest is unusable."
   @spec pinned_sha256() :: String.t() | nil
   def pinned_sha256 do
-    with {:ok, manifest} <- manifest(),
-         sha when is_binary(sha) <- get_in(manifest, ["artifact", "sha256"]),
-         true <- sha256_hex?(sha) do
-      String.downcase(sha)
-    else
-      _ -> nil
+    case manifest() do
+      {:ok, manifest} ->
+        case get_in(manifest, ["artifact", "sha256"]) do
+          sha when is_binary(sha) ->
+            if sha256_hex?(sha), do: sha, else: nil
+
+          _other ->
+            nil
+        end
+
+      {:error, _reason} ->
+        nil
     end
+  end
+
+  @doc """
+  The pinned engine SHA-512 (`artifact.sha512`, full 128-hex lowercase `sha512:`),
+  or `nil` when missing or malformed (fail closed, ABI v2 digest format).
+  """
+  @spec pinned_sha512() :: String.t() | nil
+  def pinned_sha512 do
+    case manifest() do
+      {:ok, manifest} ->
+        case get_in(manifest, ["artifact", "sha512"]) do
+          sha when is_binary(sha) ->
+            if sha512_prefixed?(sha), do: sha, else: nil
+
+          _other ->
+            nil
+        end
+
+      {:error, _reason} ->
+        nil
+    end
+  end
+
+  @doc """
+  The SHA-512 digest a load must match: a `"sha512:" <> 128-lowercase-hex` string,
+  `:unpinned`, or `nil` when the pin is unavailable (fail closed).
+  """
+  @spec expected_sha512(opts()) :: String.t() | :unpinned | nil
+  def expected_sha512(opts \\ []) do
+    case Keyword.fetch(opts, :expected_sha512) do
+      {:ok, value} -> value
+      :error -> default_expected_for(opts, &pinned_sha512/0)
+    end
+  end
+
+  defp sha512_prefixed?(sha) when is_binary(sha) do
+    AshGraphLaw.DigestV2.validate_sha512_prefixed(sha) == :ok
   end
 
   @doc """
@@ -200,12 +243,21 @@ defmodule AshGraphLaw.WasmConfig do
   """
   @spec import_allowlist() :: {:ok, [import_allow()]} | :unavailable
   def import_allowlist do
-    with {:ok, manifest} <- manifest(),
-         [_ | _] = rows <- get_in(manifest, ["host_abi", "imports"]),
-         {:ok, allow} <- decode_imports(rows) do
-      {:ok, allow}
-    else
-      _ -> :unavailable
+    case manifest() do
+      {:ok, manifest} ->
+        case get_in(manifest, ["host_abi", "imports"]) do
+          [_ | _] = rows ->
+            case decode_imports(rows) do
+              {:ok, allow} -> {:ok, allow}
+              :error -> :unavailable
+            end
+
+          _other ->
+            :unavailable
+        end
+
+      {:error, _reason} ->
+        :unavailable
     end
   end
 
@@ -231,13 +283,15 @@ defmodule AshGraphLaw.WasmConfig do
   defp type_atom("v128"), do: :v128
   defp type_atom(other), do: {:unknown_type, other}
 
-  defp default_expected(opts) do
+  defp default_expected(opts), do: default_expected_for(opts, &pinned_sha256/0)
+
+  defp default_expected_for(opts, pin_fn) do
     case Keyword.get(opts, :wasm_path) do
       path when is_binary(path) and path != "" ->
-        if Path.expand(path) == Path.expand(vendored_path()), do: pinned_sha256(), else: :unpinned
+        if Path.expand(path) == Path.expand(vendored_path()), do: pin_fn.(), else: :unpinned
 
       _ ->
-        pinned_sha256()
+        pin_fn.()
     end
   end
 
@@ -288,5 +342,8 @@ defmodule AshGraphLaw.WasmConfig do
   defp present(value) when is_binary(value) and value != "", do: value
   defp present(_value), do: nil
 
-  defp sha256_hex?(sha), do: byte_size(sha) == 64 and String.match?(sha, ~r/\A[0-9a-fA-F]{64}\z/)
+  defp sha256_hex?(sha) when is_binary(sha) do
+    byte_size(sha) == 64 and sha != String.duplicate("0", 64) and
+      String.match?(sha, ~r/\A[0-9a-f]{64}\z/)
+  end
 end

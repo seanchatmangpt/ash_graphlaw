@@ -8,8 +8,8 @@ defmodule AshGraphLaw.Capability do
   Behaviour implemented by every typed GraphLaw capability module.
 
   The surface is generated from the GraphLaw capability registry
-  (`graphlaw.capability-registry/1`, GraphLaw `26.11.10`, ABI `1`,
-  `14` capabilities, registry digest verified under `SHA-512 ABI v2`). Each
+  (`graphlaw.capability-registry/1`, GraphLaw `26.12.29`, ABI `1`,
+  `39` capabilities, registry digest verified under `SHA-512 ABI v2`). Each
   capability module `AshGraphLaw.Capability.<Op>` builds the request map for one
   wire operation, decodes the engine response into a result struct and runs the
   pair on the real engine. Building requests never needs the engine; running

@@ -79,13 +79,6 @@ defmodule AshGraphLaw.Test.Lease do
 
   # SHA-512 as `"sha512:"`-prefixed lowercase hex via `:crypto`. Chicago: a real hasher.
   defp sha512_digest(bytes) do
-    path = Path.join(System.tmp_dir!(), "ash-graphlaw-lease-#{System.unique_integer([:positive])}")
-
-    try do
-      File.write!(path, bytes)
-      "sha512:" <> (:crypto.hash(:sha512, File.read!(path)) |> Base.encode16(case: :lower))
-    after
-      File.rm(path)
-    end
+    "sha512:" <> (:crypto.hash(:sha512, bytes) |> Base.encode16(case: :lower))
   end
 end

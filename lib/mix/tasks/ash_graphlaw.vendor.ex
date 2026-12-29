@@ -52,6 +52,8 @@ defmodule Mix.Tasks.AshGraphlaw.Vendor do
 
   use Mix.Task
 
+  alias AshGraphLaw.DigestV2
+
   @switches [from: :string, check: :boolean]
   @manifest_schema "ash_graphlaw.graphlaw.manifest/v1"
   @max_redirects 5
@@ -69,11 +71,12 @@ defmodule Mix.Tasks.AshGraphlaw.Vendor do
     artifact = manifest["artifact"]
     target = Path.join(dir, artifact["file"])
     pin = String.downcase(artifact["sha256"])
+    pin512 = artifact["sha512"]
 
     cond do
-      opts[:check] -> check!(target, pin)
-      opts[:from] -> from_file!(opts[:from], target, pin)
-      true -> download!(artifact["url"], target, pin)
+      opts[:check] -> check!(target, pin, pin512)
+      opts[:from] -> from_file!(opts[:from], target, pin, pin512)
+      true -> download!(artifact["url"], target, pin, pin512)
     end
   end
 
@@ -90,22 +93,68 @@ defmodule Mix.Tasks.AshGraphlaw.Vendor do
   end
 
   defp read_manifest!(path) do
-    with {:ok, raw} <- File.read(path),
-         {:ok, %{"schema" => @manifest_schema, "artifact" => %{"file" => f, "sha256" => s, "url" => u}} = m}
-         when is_binary(f) and is_binary(s) and is_binary(u) <- Jason.decode(raw) do
-      m
-    else
-      {:error, reason} -> Mix.raise("[wasm_unreadable] cannot read manifest #{path}: #{inspect(reason)}")
-      _ -> Mix.raise("[wasm_invalid] manifest #{path} does not match schema #{@manifest_schema}")
+    case File.read(path) do
+      {:ok, raw} ->
+        case Jason.decode(raw) do
+          {:ok, %{"schema" => @manifest_schema, "artifact" => %{"file" => f, "sha256" => s, "url" => u} = artifact} = m}
+          when is_binary(f) and is_binary(s) and is_binary(u) ->
+            validate_optional_sha512!(artifact, path)
+            m
+
+          {:error, reason} ->
+            Mix.raise("[wasm_unreadable] cannot parse manifest #{path}: #{inspect(reason)}")
+
+          _other ->
+            Mix.raise("[wasm_invalid] manifest #{path} does not match schema #{@manifest_schema}")
+        end
+
+      {:error, reason} ->
+        Mix.raise("[wasm_unreadable] cannot read manifest #{path}: #{inspect(reason)}")
     end
   end
 
-  defp check!(target, pin) do
+  defp validate_optional_sha512!(artifact, path) do
+    case Map.fetch(artifact, "sha512") do
+      :error ->
+        :ok
+
+      {:ok, s512} ->
+        case DigestV2.validate_sha512_prefixed(s512) do
+          :ok ->
+            :ok
+
+          {:error, {:refusal, 0xE820, _reason}} ->
+            Mix.raise("[wasm_invalid] manifest #{path} does not match schema #{@manifest_schema} (invalid sha512)")
+        end
+    end
+  end
+
+  defp verify_optional_sha512!(bytes, pin512, source, partial \\ nil) do
+    if is_binary(pin512) do
+      case DigestV2.verify_digest(bytes, pin512) do
+        :ok ->
+          :ok
+
+        {:error, {:refusal, 0xE820, _reason}} ->
+          if is_binary(partial), do: File.rm(partial)
+          reject!(source, pin512, DigestV2.sha512_prefixed(bytes))
+      end
+    else
+      :ok
+    end
+  end
+
+  defp check!(target, pin, pin512) do
     case File.read(target) do
       {:ok, bytes} ->
         case sha256_hex(bytes) do
-          ^pin -> Mix.shell().info("graphlaw.wasm OK sha256=#{pin}")
-          actual -> Mix.raise("[wasm_digest_mismatch] #{target}\n  pinned=#{pin}\n  actual=#{actual}")
+          ^pin ->
+            verify_optional_sha512!(bytes, pin512, target)
+            Mix.shell().info("graphlaw.wasm OK sha256=#{pin}")
+            if is_binary(pin512), do: Mix.shell().info("graphlaw.wasm OK sha512=#{pin512}")
+
+          actual ->
+            Mix.raise("[wasm_digest_mismatch] #{target}\n  pinned=#{pin}\n  actual=#{actual}")
         end
 
       {:error, reason} ->
@@ -113,23 +162,23 @@ defmodule Mix.Tasks.AshGraphlaw.Vendor do
     end
   end
 
-  defp from_file!(from, target, pin) do
+  defp from_file!(from, target, pin, pin512) do
     bytes =
       case File.read(from) do
         {:ok, bytes} -> bytes
         {:error, reason} -> Mix.raise("[wasm_unreadable] #{from}: #{inspect(reason)}")
       end
 
-    keep!(bytes, target, pin, from)
+    keep!(bytes, target, pin, pin512, from)
   end
 
-  defp download!(url, target, pin) do
+  defp download!(url, target, pin, pin512) do
     {:ok, _} = Application.ensure_all_started(:inets)
     {:ok, _} = Application.ensure_all_started(:ssl)
     Mix.shell().info("downloading #{url}")
 
     case fetch(url, @max_redirects) do
-      {:ok, bytes} -> keep!(bytes, target, pin, url)
+      {:ok, bytes} -> keep!(bytes, target, pin, pin512, url)
       {:error, reason} -> Mix.raise("[wasm_unreadable] download failed for #{url}: #{inspect(reason)}")
     end
   end
@@ -170,23 +219,33 @@ defmodule Mix.Tasks.AshGraphlaw.Vendor do
 
   defp handle_response(status, _headers, _body, _uri, _redirects), do: {:error, {:http_status, status}}
 
-  defp keep!(bytes, target, pin, source) do
+  defp keep!(bytes, target, pin, pin512, source) do
     case sha256_hex(bytes) do
-      ^pin -> install!(bytes, target, pin, source)
-      actual -> reject!(source, pin, actual)
+      ^pin ->
+        verify_optional_sha512!(bytes, pin512, source)
+        install!(bytes, target, pin, pin512, source)
+
+      actual ->
+        reject!(source, pin, actual)
     end
   end
 
   # Candidate -> temp file -> re-hash the bytes that reached disk -> atomic rename.
-  defp install!(bytes, target, pin, source) do
+  defp install!(bytes, target, pin, pin512, source) do
     File.mkdir_p!(Path.dirname(target))
-    partial = target <> ".partial-" <> Integer.to_string(System.unique_integer([:positive]))
+    partial = target <> ".partial-" <> String.slice(pin, 0, 16)
     File.write!(partial, bytes)
+    disk_bytes = File.read!(partial)
 
-    case partial |> File.read!() |> sha256_hex() do
+    case sha256_hex(disk_bytes) do
       ^pin ->
+        verify_optional_sha512!(disk_bytes, pin512, source, partial)
         File.rename!(partial, target)
-        Mix.shell().info("vendored #{target}\n  source=#{source}\n  bytes=#{byte_size(bytes)}\n  sha256=#{pin}")
+        sha512_line = if is_binary(pin512), do: "\n  sha512=#{pin512}", else: ""
+
+        Mix.shell().info(
+          "vendored #{target}\n  source=#{source}\n  bytes=#{byte_size(bytes)}\n  sha256=#{pin}#{sha512_line}"
+        )
 
       actual ->
         File.rm(partial)

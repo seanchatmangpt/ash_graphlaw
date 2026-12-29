@@ -1,0 +1,25 @@
+{
+  "name": "graphlaw-sparql_update",
+  "description": "Atomic SPARQL 1.1 Update over the in-memory dataset; LOAD and SERVICE are refused. Authority boundary: served by the digest-pinned graphlaw.wasm host, SELECT/CONSTRUCT only - it derives and validates, never authorizes, never carries DO.",
+  "version": "26.12.29",
+  "skills": [
+    {
+      "id": "graphlaw.sparql_update.update",
+      "name": "GraphLaw sparql_update",
+      "description": "Atomic SPARQL 1.1 Update over the in-memory dataset; LOAD and SERVICE are refused.",
+      "tags": [
+        "graphlaw",
+        "a2a-v1.0",
+        "select-construct-only",
+        "sparql_update"
+      ]
+    }
+  ],
+  "supportedInterfaces": [
+    {
+      "url": "https://graphlaw.dev/registry#op/sparql_update",
+      "protocolBinding": "HTTP+JSON",
+      "protocolVersion": "1.0"
+    }
+  ]
+}

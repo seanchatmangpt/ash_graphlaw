@@ -55,7 +55,8 @@ defmodule Mix.Tasks.AshGraphlaw.TestLivebooks do
     * `0` - every cell of every notebook ran without raising.
     * `1` - failure, raised as `Mix.Error` with a typed code in brackets:
       `[wasm_not_vendored]`, the `AshGraphLaw.Refusal` code of a refused engine, `[invalid_options]`,
-      `[livebook_not_found]`, `[livebook_no_cells]`, or `[livebook_cell_failed]`.
+      `[livebook_not_found]`, `[livebook_no_cells]`, `[livebook_unclosed_fence]`, or
+      `[livebook_cell_failed]`.
 
   ## Examples
 
@@ -74,7 +75,8 @@ defmodule Mix.Tasks.AshGraphlaw.TestLivebooks do
   @switches [allow_unvendored: :boolean, verbose: :boolean, timeout: :integer]
   @default_timeout 300_000
   @default_root "ash_graphlaw.livemd"
-  @cell_regex ~r/^```elixir[ \t]*\r?\n(.*?)^```[ \t]*\r?$/ms
+  @open_fence_regex ~r/\A```elixir[ \t]*\z/
+  @close_fence_regex ~r/\A```[ \t]*\z/
   @install_regex ~r/\bMix\.install\s*\(/
   @namespace_regex ~r/(?<![A-Za-z0-9_.])Demo(?![A-Za-z0-9_])/
 
@@ -142,17 +144,39 @@ defmodule Mix.Tasks.AshGraphlaw.TestLivebooks do
   end
 
   defp scan_cells(markdown) do
-    @cell_regex
-    |> Regex.scan(markdown, return: :index, capture: :all)
-    |> Enum.map(fn [{_start, _len}, {body_start, body_len}] ->
-      code = binary_part(markdown, body_start, body_len)
-      line = line_of(markdown, body_start)
-      %{code: code, line: line, install?: Regex.match?(@install_regex, code)}
-    end)
-  end
+    {cells, state} =
+      markdown
+      |> String.split("\n")
+      |> Enum.with_index(1)
+      |> Enum.reduce({[], :outside}, fn {raw_line, fence_line_index}, {cells, state} ->
+        trimmed = String.replace_suffix(raw_line, "\r", "")
 
-  defp line_of(markdown, byte_offset) do
-    markdown |> binary_part(0, byte_offset) |> String.split("\n") |> length()
+        case state do
+          :outside ->
+            if Regex.match?(@open_fence_regex, trimmed) do
+              {cells, {:in_cell, fence_line_index + 1, []}}
+            else
+              {cells, :outside}
+            end
+
+          {:in_cell, start_line, body_lines} ->
+            if Regex.match?(@close_fence_regex, trimmed) do
+              code = body_lines |> Enum.reverse() |> Enum.map_join("", &(&1 <> "\n"))
+              cell = %{code: code, line: start_line, install?: Regex.match?(@install_regex, code)}
+              {[cell | cells], :outside}
+            else
+              {cells, {:in_cell, start_line, [raw_line | body_lines]}}
+            end
+        end
+      end)
+
+    case state do
+      :outside ->
+        Enum.reverse(cells)
+
+      {:in_cell, start_line, _body_lines} ->
+        fail("livebook_unclosed_fence", "unclosed elixir fence at line #{start_line - 1}")
+    end
   end
 
   @doc """
@@ -252,24 +276,27 @@ defmodule Mix.Tasks.AshGraphlaw.TestLivebooks do
 
   # The notebook's Pool is linked to its process; the supervisor stops with its parent. Wait for
   # the fixed names to free so the next notebook can start its own.
-  defp await_teardown(attempts \\ 100) do
-    still = Enum.filter([AshGraphLaw.Pool, AshGraphLaw.Host], &Process.whereis/1)
+  defp await_teardown do
+    for name <- [AshGraphLaw.Pool, AshGraphLaw.Host] do
+      case Process.whereis(name) do
+        nil ->
+          :ok
 
-    cond do
-      still == [] ->
-        :ok
+        pid ->
+          ref = Process.monitor(pid)
 
-      attempts > 0 ->
-        # SLEEP-CLASS: POLL-STEP (100 attempts x 10ms; observable: Process.whereis/1 for Pool and Host)
-        Process.sleep(10)
-        await_teardown(attempts - 1)
+          receive do
+            {:DOWN, ^ref, :process, ^pid, _reason} -> :ok
+          after
+            1_000 ->
+              Process.demonitor(ref, [:flush])
 
-      true ->
-        Mix.raise(
-          "livebook teardown timed out: still registered after 100 attempts x 10ms: " <>
-            Enum.map_join(still, ", ", &inspect/1)
-        )
+              Mix.raise("livebook teardown timed out: #{inspect(name)} still registered after 1000ms")
+          end
+      end
     end
+
+    :ok
   end
 
   defp purge_namespace(namespace) do

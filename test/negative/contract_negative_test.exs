@@ -227,9 +227,19 @@ defmodule AshGraphLaw.Negative.ContractNegativeTest do
 
     test "trusted keys must be 64 hex characters" do
       good = String.duplicate("0f", 32)
-      assert :ok = Contract.validate(compiled([%Runtime{trusted_keys: [good, String.upcase(good)]}]))
+      assert :ok = Contract.validate(compiled([%Runtime{trusted_keys: [good]}]))
 
-      for bad <- ["", "zz", String.duplicate("a", 63), String.duplicate("a", 65), String.duplicate("g", 64), 42, nil] do
+      for bad <- [
+            "",
+            "zz",
+            String.duplicate("a", 63),
+            String.duplicate("a", 65),
+            String.duplicate("g", 64),
+            String.upcase(good),
+            String.duplicate("0", 64),
+            42,
+            nil
+          ] do
         assert codes(Contract.validate(compiled([%Runtime{trusted_keys: [bad]}]))) == [:invalid_trusted_key],
                "#{inspect(bad)} must be refused"
       end

@@ -20,11 +20,11 @@ SPDX-License-Identifier: MIT
 [reuse]: https://api.reuse.software/info/github.com/seanchatmangpt/ash_graphlaw
 [reuse-img]: https://api.reuse.software/badge/github.com/seanchatmangpt/ash_graphlaw
 
-`ash_graphlaw` (Hex package `26.12.1`, top-level module `AshGraphLaw`) is the Ash/BEAM membrane for
+`ash_graphlaw` (Hex package `26.12.29`, top-level module `AshGraphLaw`) is the Ash/BEAM membrane for
 [GraphLaw](https://github.com/seanchatmangpt/graphlaw). Its `mix.exs` description is
 "GraphLaw WASM admission engine for Ash Framework: derives and validates, never authorizes".
 It is an Ash extension (`AshGraphLaw.Resource`) that hosts the pinned `graphlaw.wasm` WASI module
-(GraphLaw release `v26.11.25`, ABI 1) through Wasmex, preserves GraphLaw's JSON ABI, and exposes
+(GraphLaw release `v26.12.29`, ABI 1) through Wasmex, preserves GraphLaw's JSON ABI, and exposes
 admissions to Ash resources as a Change, a Validation and a Preparation. Semantic standards (RDF,
 SPARQL, SHACL, N3, RDFS, OWL-RL, hooks, plan admission, receipts) stay inside GraphLaw; they are
 not reimplemented in Elixir.
@@ -67,7 +67,7 @@ Every public GraphLaw operation has a typed Elixir entry point, so no supported 
 `AshGraphLaw.call/2`. The surface is generated from the GraphLaw capability registry (schema
 `graphlaw.capability-registry/1`, vendored in `priv/graphlaw/`) through the
 `graphlaw-ash-capability-pack`; `AshGraphLaw.Capability.Registry.names/0` lists the ops in ABI
-order (14 at ABI 1), and every op has a request builder, a decoder and a lossless
+order (39 at ABI 1), and every op has a request builder, a decoder and a lossless
 `AshGraphLaw.Result.*` struct.
 
 ```elixir
@@ -102,18 +102,18 @@ A2A v1.0 capability cards, one per registry capability:
 ```elixir
 def deps do
   [
-    {:ash_graphlaw, "~> 26.12.1"}
+    {:ash_graphlaw, "~> 26.12.29"}
   ]
 end
 ```
 
-The package version is `26.12.1` (calendar versioning, `mix.exs` `@version`). The `graphlaw.wasm`
+The package version is `26.12.29` (calendar versioning, `mix.exs` `@version`). The `graphlaw.wasm`
 binary is not shipped in the Hex package; fetch the pinned release asset with the vendor task (see
 [Vendoring the engine](#vendoring-the-engine)). With Igniter available,
 `mix igniter.install ash_graphlaw` runs `mix ash_graphlaw.install` (the task is defined only when
 Igniter loads; `igniter` is an optional dependency).
 
-Toolchain used by CI (`.tool-versions`, strict): Elixir `1.20.3-otp-28`, Erlang `28.3`. The package
+Toolchain used by CI (`.tool-versions`, strict): Elixir `1.20.5-otp-29`, Erlang `29.2.1`. The package
 itself requires Elixir `~> 1.17` and Ash `~> 3.33 and >= 3.33.11`.
 
 ## Configuration
@@ -225,7 +225,7 @@ See the [DSL cheat sheet](documentation/dsls/DSL-AshGraphLaw.Resource.md) for ev
 
 ## Vendoring the engine
 
-The engine binary is pinned by release tag `v26.11.25` (asset `graphlaw.wasm`, ABI 1) and by
+The engine binary is pinned by release tag `v26.12.29` (asset `graphlaw.wasm`, ABI 1) and by
 SHA-256 in `priv/graphlaw/MANIFEST.json`; the binary itself is git-ignored and never ships in Hex.
 The `ash_graphlaw.vendor` Mix task downloads the release asset into `priv/graphlaw/`, re-hashes it
 and keeps it only when the digest matches; `--check` verifies an existing file and writes nothing;
@@ -233,9 +233,9 @@ and keeps it only when the digest matches; `--check` verifies an existing file a
 WASI import allowlist and sends one `capabilities` call. A mismatch is refused; the binary is
 never used unverified.
 
-Source: `https://github.com/seanchatmangpt/graphlaw/releases/download/v26.11.25/graphlaw.wasm`
+Source: `https://github.com/seanchatmangpt/graphlaw/releases/download/v26.12.29/graphlaw.wasm`
 
-Expected SHA-256: `9aebf9f3c99207af9cb3294aa211d68a26d95fd9f0c569a257bec80f147037b3`.
+Expected SHA-256: `27d95820c507069a981a361c0697939fd2cdb04f654dbabf7571ab3a93713b2d`.
 See [vendor the wasm](documentation/how_to/vendor_the_wasm.md) and `priv/graphlaw/README.md`.
 
 ## Verification ladder
@@ -288,10 +288,10 @@ and the WASI import surface is allowlisted; the host never widens either.
 
 ## Manufactured provenance
 
-- ash_graphlaw: v26.12.1
-- GraphLaw court release: v26.11.25
+- ash_graphlaw: v26.12.29
+- GraphLaw court release: v26.12.29
 - GraphLaw ABI: 1
-- graphlaw.wasm SHA-256: `9aebf9f3c99207af9cb3294aa211d68a26d95fd9f0c569a257bec80f147037b3`
+- graphlaw.wasm SHA-256: `27d95820c507069a981a361c0697939fd2cdb04f654dbabf7571ab3a93713b2d`
 - ggen source pin: `ff96f04e8c7b851e5cca53f3faf5ce1d5f43ce6e`
 - ggen-marketplace pin: `86735f4e2683cace11f92824af0ac3875ec5e3fb`
 

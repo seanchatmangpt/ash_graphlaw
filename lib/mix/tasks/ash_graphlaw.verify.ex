@@ -42,6 +42,7 @@ defmodule Mix.Tasks.AshGraphlaw.Verify do
 
   use Mix.Task
 
+  alias AshGraphLaw.DigestV2
   alias AshGraphLaw.EngineLoad
   alias AshGraphLaw.Host
   alias AshGraphLaw.Refusal
@@ -65,13 +66,25 @@ defmodule Mix.Tasks.AshGraphlaw.Verify do
         {:error, reason} -> fail("wasm_not_vendored", "#{path}: #{inspect(reason)}; run mix ash_graphlaw.vendor")
       end
 
+    expected_sha512 = Map.get(artifact, "sha512", :unpinned)
+
+    if is_binary(expected_sha512) do
+      case DigestV2.verify_digest(bytes, expected_sha512) do
+        :ok -> :ok
+        {:error, {:refusal, 0xE820, reason}} -> fail("wasm_digest_mismatch", "#{inspect(reason)}")
+      end
+    end
+
     admitted =
-      case EngineLoad.admit(bytes, expected_sha256: artifact["sha256"]) do
+      case EngineLoad.admit(bytes,
+             expected_sha256: artifact["sha256"],
+             expected_sha512: expected_sha512
+           ) do
         {:ok, admitted} -> admitted
         {:error, %Refusal{} = refusal} -> fail(refusal.code, refusal.message)
       end
 
-    Mix.shell().info("engine admitted: sha256=#{admitted.wasm_sha256}")
+    Mix.shell().info("engine admitted: sha256=#{admitted.wasm_sha256} sha512=#{admitted.wasm_sha512}")
     check_abi!(bytes, artifact["sha256"], expected)
     Mix.shell().info("GraphLaw engine VERIFIED (abi_version #{expected}).")
     :ok
@@ -108,12 +121,36 @@ defmodule Mix.Tasks.AshGraphlaw.Verify do
   end
 
   defp read_manifest!(path) do
-    with {:ok, raw} <- File.read(path),
-         {:ok, %{"abi_version" => abi, "artifact" => %{"file" => f, "sha256" => s}} = m}
-         when is_integer(abi) and is_binary(f) and is_binary(s) <- Jason.decode(raw) do
-      m
-    else
-      _ -> fail("wasm_invalid", "manifest #{path} is missing or malformed")
+    case File.read(path) do
+      {:ok, raw} ->
+        case Jason.decode(raw) do
+          {:ok, %{"abi_version" => abi, "artifact" => %{"file" => f, "sha256" => s} = artifact} = m}
+          when is_integer(abi) and is_binary(f) and is_binary(s) ->
+            validate_optional_sha512!(artifact, path)
+            m
+
+          _other ->
+            fail("wasm_invalid", "manifest #{path} is missing or malformed")
+        end
+
+      {:error, _reason} ->
+        fail("wasm_invalid", "manifest #{path} is missing or malformed")
+    end
+  end
+
+  defp validate_optional_sha512!(artifact, path) do
+    case Map.fetch(artifact, "sha512") do
+      :error ->
+        :ok
+
+      {:ok, s512} ->
+        case DigestV2.validate_sha512_prefixed(s512) do
+          :ok ->
+            :ok
+
+          {:error, {:refusal, 0xE820, reason}} ->
+            fail("wasm_invalid", "manifest #{path} has invalid artifact.sha512: #{inspect(reason)}")
+        end
     end
   end
 

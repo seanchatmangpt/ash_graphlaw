@@ -10,7 +10,7 @@ defmodule AshGraphLaw.Integration.PinnedEngineTest do
   would let a green run say nothing about the pinned engine. This file closes that gap in three
   layers:
 
-    * wasm-free: the manifest pins graphlaw `v26.11.25` to a fixed SHA-256, and the pin resolvers
+    * wasm-free: the manifest pins graphlaw `v26.12.29` to a fixed SHA-256, and the pin resolvers
       keep it fixed against the environment;
     * the gate: with `ASH_GRAPHLAW_REQUIRE_ENGINE=1` an unvendored engine is a FAILURE, never a
       skip. The gate test is deliberately untagged, so the `:wasm` exclusion cannot hide it;
@@ -25,17 +25,17 @@ defmodule AshGraphLaw.Integration.PinnedEngineTest do
 
   alias AshGraphLaw.{EngineLoad, Host, Refusal, WasmConfig}
 
-  @pin "9aebf9f3c99207af9cb3294aa211d68a26d95fd9f0c569a257bec80f147037b3"
-  @tag_url "https://github.com/seanchatmangpt/graphlaw/releases/download/v26.11.25/graphlaw.wasm"
+  @pin "27d95820c507069a981a361c0697939fd2cdb04f654dbabf7571ab3a93713b2d"
+  @tag_url "https://github.com/seanchatmangpt/graphlaw/releases/download/v26.12.29/graphlaw.wasm"
   @require_env "ASH_GRAPHLAW_REQUIRE_ENGINE"
 
   defp sha(bin), do: Base.encode16(:crypto.hash(:sha256, bin), case: :lower)
   defp require_engine?, do: System.get_env(@require_env) in ["1", "true"]
 
   describe "the pin (no engine needed)" do
-    test "the manifest pins graphlaw v26.11.25 to the fixed digest and release URL" do
+    test "the manifest pins graphlaw v26.12.29 to the fixed digest and release URL" do
       assert {:ok, manifest} = WasmConfig.manifest()
-      assert manifest["graphlaw_version"] == "26.11.25"
+      assert manifest["graphlaw_version"] == "26.12.29"
       assert get_in(manifest, ["artifact", "sha256"]) == @pin
       assert get_in(manifest, ["artifact", "url"]) == @tag_url
       assert get_in(manifest, ["artifact", "file"]) == "graphlaw.wasm"

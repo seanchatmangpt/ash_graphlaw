@@ -15,7 +15,7 @@ defmodule AshGraphLaw.Test.ParityFixtures do
     * `:dropped_op` - the last op is missing from `ops`;
     * `:reordered` - the first two ops are swapped;
     * `:extra_dialect` - an rdf dialect the registry does not know;
-    * `:bad_registry_sha` - a well-formed but wrong `registry_blake3`;
+    * `:bad_registry_sha` - a well-formed but wrong `registry_sha512`;
     * `:bad_abi` - the runtime reports an ABI different from the pinned manifest;
     * `:legacy` - an engine older than v26.10.28: no registry fields at all.
   """
@@ -47,8 +47,8 @@ defmodule AshGraphLaw.Test.ParityFixtures do
       "rdf_dialects" => rdf,
       "other_dialects" => other,
       "registry_schema" => apply(@registry, :schema, []),
-      "registry_blake3" => apply(@registry, :digest, []),
-      "surface_blake3" => apply(@registry, :surface_digest, [])
+      "registry_sha512" => apply(@registry, :digest, []),
+      "surface_sha512" => apply(@registry, :surface_digest, [])
     }
 
     apply_variant(variant, base)
@@ -56,7 +56,9 @@ defmodule AshGraphLaw.Test.ParityFixtures do
 
   @doc "A wrong but well-formed digest, distinct from the registry's."
   @spec wrong_digest() :: String.t()
-  def wrong_digest, do: "blake3:" <> String.duplicate("0", 64)
+  def wrong_digest,
+    do:
+      "sha512:3d87338203967a9d085b2bcc7868e8939d78bd80fb77fec5845913ef56eda199b503b24d3751cd4ca12b4338038a41afe9624982f1a7f667db1c03f4fe2e08ce"
 
   @doc "The wasm bytes of the scripted engine for `variant`."
   @spec engine(variant()) :: binary()
@@ -87,9 +89,9 @@ defmodule AshGraphLaw.Test.ParityFixtures do
     do: %{base | "ops" => [second, first | rest]}
 
   defp apply_variant(:extra_dialect, base), do: Map.update!(base, "rdf_dialects", &(&1 ++ ["notarealdialect"]))
-  defp apply_variant(:bad_registry_sha, base), do: %{base | "registry_blake3" => wrong_digest()}
+  defp apply_variant(:bad_registry_sha, base), do: %{base | "registry_sha512" => wrong_digest()}
   defp apply_variant(:bad_abi, base), do: %{base | "abi" => 999, "abi_version" => 999}
 
   defp apply_variant(:legacy, base),
-    do: Map.drop(base, ["registry_schema", "registry_blake3", "surface_blake3"])
+    do: Map.drop(base, ["registry_schema", "registry_sha512", "surface_sha512"])
 end

@@ -71,7 +71,7 @@ defmodule Mix.Tasks.AshGraphlaw.InstallTest do
 
     test "adds the wasmex runtime requirement to mix.exs", %{igniter: igniter} do
       mix_exs = source_content(igniter, "mix.exs")
-      assert mix_exs =~ ~r/\{:wasmex,\s*"~> 0\.15/
+      assert mix_exs =~ ~r/\{:wasmex,\s*"(?:~> 0\.15|>= 0\.15\.1)/
     end
 
     test "wires the formatter import_deps and plugin", %{igniter: igniter} do
@@ -112,7 +112,7 @@ defmodule Mix.Tasks.AshGraphlaw.InstallTest do
 
     test "positive control for the characterization: the same project without --target succeeds" do
       igniter = Igniter.compose_task(target_project(), "ash_graphlaw.install", [])
-      assert source_content(igniter, "mix.exs") =~ ~r/\{:wasmex,\s*"~> 0\.15/
+      assert source_content(igniter, "mix.exs") =~ ~r/\{:wasmex,\s*"(?:~> 0\.15|>= 0\.15\.1)/
       assert source_content(igniter, @path) == @resource
     end
   end

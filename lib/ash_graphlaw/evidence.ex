@@ -150,6 +150,21 @@ defmodule AshGraphLaw.Evidence do
   end
 
   @doc """
+  ABI v2 SHA-512 digest (`"sha512:" <> <128 lowercase hex>`) of the canonical
+  sorted-key JSON of the evidence, excluding `digest`.
+  """
+  @spec digest_sha512(%__MODULE__{}) :: String.t()
+  def digest_sha512(%__MODULE__{} = ev) do
+    ev
+    |> to_map()
+    |> Map.delete("digest")
+    |> canonical_json()
+    |> then(&:crypto.hash(:sha512, &1))
+    |> Base.encode16(case: :lower)
+    |> then(&("sha512:" <> &1))
+  end
+
+  @doc """
   Canonical JSON: recursively sorted map keys, compact encoding.
 
   ## Examples

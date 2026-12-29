@@ -78,7 +78,7 @@ defmodule AshGraphLaw.Authority do
   @typedoc """
   Identity of the presented lease, recorded in `AshGraphLaw.Evidence`.
 
-  `lease_digest` is the lowercase-hex SHA-256 of the canonical (sorted-key JSON) signed lease.
+  `lease_digest` is the lowercase-hex SHA-512 of the canonical (sorted-key JSON) signed lease.
   `lease_id` and `key_id` are `nil` when the signed lease omits them.
   """
   @type identity :: %{
@@ -109,14 +109,25 @@ defmodule AshGraphLaw.Authority do
   """
   @spec claim(term()) :: claim()
   def claim(lease) do
-    with %{} = signed <- signed_lease(lease),
-         body = get(signed, "lease"),
-         true <- plain_map?(body),
-         true <- plain_map?(get(signed, "attestation")),
-         ceiling when is_map_key(@ceiling_rank, ceiling) <- ceiling_of(get(body, "ceiling")) do
-      %{ceiling: ceiling, signed_lease: signed}
+    case signed_lease(lease) do
+      nil ->
+        %{ceiling: :observe, signed_lease: nil}
+
+      %{} = signed ->
+        claim_signed(signed)
+    end
+  end
+
+  defp claim_signed(signed) do
+    body = get(signed, "lease")
+
+    if plain_map?(body) and plain_map?(get(signed, "attestation")) do
+      case ceiling_of(get(body, "ceiling")) do
+        nil -> %{ceiling: :observe, signed_lease: nil}
+        ceiling when is_map_key(@ceiling_rank, ceiling) -> %{ceiling: ceiling, signed_lease: signed}
+      end
     else
-      _ -> %{ceiling: :observe, signed_lease: nil}
+      %{ceiling: :observe, signed_lease: nil}
     end
   end
 
@@ -267,7 +278,7 @@ defmodule AshGraphLaw.Authority do
 
   @doc """
   Identity of the presented lease for evidence: ceiling, lease id, signer key id and the
-  SHA-256 of the canonical signed lease. `nil` when no signed lease was presented.
+  SHA-512 of the canonical signed lease. `nil` when no signed lease was presented.
   """
   @spec identity(term()) :: identity() | nil
   def identity(lease) do
@@ -280,7 +291,7 @@ defmodule AshGraphLaw.Authority do
           ceiling: ceiling,
           lease_id: signed |> get("lease") |> get("id"),
           key_id: signed |> get("attestation") |> get("key_id"),
-          lease_digest: signed |> normalize() |> Evidence.canonical_json() |> sha256()
+          lease_digest: signed |> normalize() |> Evidence.canonical_json() |> sha512()
         }
     end
   end
@@ -327,5 +338,5 @@ defmodule AshGraphLaw.Authority do
   defp normalize(list) when is_list(list), do: Enum.map(list, &normalize/1)
   defp normalize(other), do: other
 
-  defp sha256(bytes), do: :sha256 |> :crypto.hash(bytes) |> Base.encode16(case: :lower)
+  defp sha512(bytes), do: :sha512 |> :crypto.hash(bytes) |> Base.encode16(case: :lower)
 end

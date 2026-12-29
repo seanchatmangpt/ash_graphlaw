@@ -90,12 +90,13 @@ defmodule AshGraphLaw.Mutation.RunnerContainmentTest do
     assert {:error, {:module_conflict, AshGraphLaw, _}} = Runner.admit_files([file], root)
   end
 
-  test "a file naming only its own, unloaded modules is admitted; an unparsable one is left to the compiler", %{
+  test "a file naming only its own, unloaded modules is admitted; an unparsable one fails closed", %{
     tmp_dir: root
   } do
     fresh = write!(root, "fresh_test.exs", "defmodule Fresh#{System.unique_integer([:positive])}Test do\nend\n")
     broken = write!(root, "broken_test.exs", "defmodule Broken do\n")
 
-    assert :ok = Runner.admit_files([fresh, broken], root)
+    assert :ok = Runner.admit_files([fresh], root)
+    assert {:error, {:unparsable_file, ^broken, _}} = Runner.admit_files([fresh, broken], root)
   end
 end

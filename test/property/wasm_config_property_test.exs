@@ -9,7 +9,7 @@ defmodule AshGraphLaw.Property.WasmConfigTest do
   alias AshGraphLaw.{Contract, WasmConfig}
   alias AshGraphLaw.Dsl.Runtime
 
-  @hex ~r/\A[0-9a-fA-F]{64}\z/
+  @hex ~r/\A(?!0{64}\z)[0-9a-f]{64}\z/
   @runtime_codes [:invalid_runtime_option, :invalid_trusted_key]
 
   defp config_free?(keys), do: Enum.all?(keys, &is_nil(Application.get_env(:ash_graphlaw, &1)))
