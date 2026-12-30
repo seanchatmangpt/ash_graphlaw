@@ -198,6 +198,443 @@ defmodule AshGraphLaw.CgapBridge do
   def encode_pccf_envelope(_invalid), do: {:error, :invalid_pccf_fields}
 
   # ---------------------------------------------------------------------------
+  # 1b. PccfV2 (768 B reconciled SHA-512 wire frame, 12 x 64 B cache lines)
+  # ---------------------------------------------------------------------------
+
+  @pccf_v2_len 768
+  @pccf_v2_cache_line 64
+  @pccf_v2_ladder_rungs 8
+  @pccf_v2_ladder_len 512
+  @pccf_v2_off_ladder 0x000
+  @pccf_v2_off_header 0x200
+  @pccf_v2_off_bounds 0x240
+  @pccf_v2_off_deontic 0x280
+  @pccf_v2_off_root_seal 0x2C0
+
+  @pccf_v2_magic <<"PCCFV2", 0, 0>>
+  @pccf_v2_version 2
+  @pccf_v2_refusal_code 0xE607
+
+  @pccf_v2_engine_commercial 0x01
+  @pccf_v2_engine_charitable_direct 0x02
+
+  @pccf_v2_receipt_phase0 0x01
+  @pccf_v2_receipt_cnsa2_nss 0x02
+  @pccf_v2_receipt_eu_nato_hybrid 0x03
+
+  @pccf_v2_statutory_defined_mask 0x001F
+  @pccf_v2_default_calver_ordinal 0x2612_2100
+
+  @type pccf_v2_ladder_input :: binary() | [binary()]
+  @type pccf_v2_policy_input :: binary() | map() | keyword()
+  @type pccf_v2_refusal_reason ::
+          :retired_736b_pccf
+          | :bad_length
+          | :bad_magic
+          | :bad_version
+          | :zero_root_seal
+          | :bad_root_seal
+          | :invalid_ladder
+          | :zero_field
+          | :bad_engine_profile
+          | :bad_receipt_profile
+          | :bad_statutory_flags
+          | :conservation_mismatch
+          | :bad_timing_window
+          | :invalid_policy_opts
+  @type pccf_v2_refusal :: {:error, {:refusal, 0xE607, pccf_v2_refusal_reason()}}
+
+  @doc "Exact reconciled `PccfV2` wire-frame length in bytes (768)."
+  @spec pccf_v2_len() :: 768
+  def pccf_v2_len, do: @pccf_v2_len
+
+  @doc "Reconciled 768-byte `PccfV2` cache-line layout constants matching `graphlaw/src/pccf.rs`."
+  @spec pccf_v2_constants() :: map()
+  def pccf_v2_constants do
+    %{
+      pccf_v2_len: @pccf_v2_len,
+      cache_line_bytes: @pccf_v2_cache_line,
+      ladder_rungs: @pccf_v2_ladder_rungs,
+      ladder_len: @pccf_v2_ladder_len,
+      off_ladder: @pccf_v2_off_ladder,
+      off_header: @pccf_v2_off_header,
+      off_bounds: @pccf_v2_off_bounds,
+      off_deontic: @pccf_v2_off_deontic,
+      off_root_seal: @pccf_v2_off_root_seal,
+      magic: @pccf_v2_magic,
+      version: @pccf_v2_version
+    }
+  end
+
+  @doc """
+  Builds and seals a 768-byte `PccfV2` SHA-512 envelope matching `graphlaw/src/pccf.rs`.
+
+  Accepts either:
+    * `seed_or_rungs` as a binary payload/seed (deriving an 8-rung SHA-512 ladder) or an
+      8-element list of 64-byte chained SHA-512 rungs (`rung_n == SHA-512(rung_{n-1})`), and
+    * `policy_or_opts` as a binary policy identifier, a keyword list, or a map of Line 8/9/10
+      fields (`:policy`, `:engine_profile`, `:receipt_profile`, `:refusal_code`,
+      `:statutory_flags`, `:oid_arc_tail`, `:calver_epoch_ordinal`, `:cron_tzdb_pin_prefix`,
+      `:originated_cents`, `:settled_cents`, `:platform_fee_cents`, `:floor_haircut_cents`,
+      `:admissible_deduction_cents`, `:carryforward_cents`, `:cwa_issued_epoch_sec`,
+      `:return_cutoff_epoch_sec`, `:p28_sil_lease_id`, `:odrl_policy_oid_hash`).
+
+  Writes magic `PCCFV2\\0\\0` at `0x200..0x208`, `version = 2` (u16 LE) at `0x208..0x20A`,
+  and the 64-byte `SHA-512(0x000..0x2C0)` root seal at `0x2C0..0x300`.
+  """
+  @spec seal_pccf_v2(pccf_v2_ladder_input(), pccf_v2_policy_input()) ::
+          {:ok, <<_::6144>>} | pccf_v2_refusal()
+  def seal_pccf_v2(seed_or_rungs, policy_or_opts \\ %{}) do
+    with {:ok, ladder} <- build_pccf_v2_ladder(seed_or_rungs),
+         {:ok, fields} <- normalize_pccf_v2_opts(policy_or_opts) do
+      line8 = encode_pccf_v2_line8(fields)
+      line9 = encode_pccf_v2_line9(fields)
+      line10 = encode_pccf_v2_line10(fields)
+      body =
+        <<ladder::binary-size(@pccf_v2_ladder_len), line8::binary-size(64), line9::binary-size(64),
+          line10::binary-size(64)>>
+
+      root_seal = :crypto.hash(:sha512, body)
+      {:ok, <<body::binary-size(@pccf_v2_off_root_seal), root_seal::binary-size(64)>>}
+    end
+  end
+
+  @doc """
+  Verifies a 768-byte `PccfV2` envelope (`PCCFV2\\0\\0`, `version = 2`, 8-rung SHA-512 ladder,
+  Line 8/9/10 invariants, and `0x2C0..0x300` SHA-512 root seal).
+
+  Refuses retired 736-byte frames with `{:error, {:refusal, 0xE607, :retired_736b_pccf}}`
+  and any malformed, corrupted, or tampered frame with `{:error, {:refusal, 0xE607, reason}}`.
+  """
+  @spec verify_pccf_v2(term()) :: {:ok, map()} | pccf_v2_refusal()
+  def verify_pccf_v2(bytes) when is_binary(bytes) and byte_size(bytes) == @pccf_len do
+    {:error, {:refusal, @pccf_v2_refusal_code, :retired_736b_pccf}}
+  end
+
+  def verify_pccf_v2(
+        <<ladder::binary-size(@pccf_v2_ladder_len), magic::binary-size(8), version::unsigned-little-size(16),
+          engine_profile::unsigned-size(8), receipt_profile::unsigned-size(8), refusal_code::unsigned-little-size(16),
+          statutory_flags::unsigned-little-size(16), oid_arc_tail::binary-size(16),
+          calver_epoch_ordinal::unsigned-little-size(64), cron_tzdb_pin_prefix::binary-size(24),
+          originated_cents::unsigned-little-size(128), settled_cents::unsigned-little-size(128),
+          platform_fee_cents::unsigned-little-size(64), floor_haircut_cents::unsigned-little-size(64),
+          admissible_deduction_cents::unsigned-little-size(64), carryforward_cents::unsigned-little-size(64),
+          cwa_issued_epoch_sec::signed-little-size(64), return_cutoff_epoch_sec::signed-little-size(64),
+          p28_sil_lease_id::binary-size(16), odrl_policy_oid_hash::binary-size(32),
+          root_seal::binary-size(64)>> = frame
+      ) do
+    body = binary_part(frame, 0, @pccf_v2_off_root_seal)
+    rungs = for <<rung::binary-size(64) <- ladder>>, do: rung
+
+    with :ok <- check_pccf_v2_identity(magic, version),
+         :ok <- check_pccf_v2_root_seal(body, root_seal),
+         :ok <- check_pccf_v2_ladder(rungs),
+         :ok <- check_pccf_v2_nonzero_fields(oid_arc_tail, p28_sil_lease_id, odrl_policy_oid_hash),
+         :ok <- check_pccf_v2_profiles(engine_profile, receipt_profile, statutory_flags),
+         :ok <-
+           check_pccf_v2_conservation(
+             originated_cents,
+             settled_cents,
+             platform_fee_cents,
+             floor_haircut_cents,
+             admissible_deduction_cents,
+             carryforward_cents
+           ),
+         :ok <- check_pccf_v2_timing(cwa_issued_epoch_sec, return_cutoff_epoch_sec) do
+      {:ok,
+       %{
+         byte_length: @pccf_v2_len,
+         magic: magic,
+         version: version,
+         ladder: rungs,
+         engine_profile: engine_profile,
+         receipt_profile: receipt_profile,
+         refusal_code: refusal_code,
+         statutory_flags: statutory_flags,
+         oid_arc_tail: oid_arc_tail,
+         calver_epoch_ordinal: calver_epoch_ordinal,
+         cron_tzdb_pin_prefix: cron_tzdb_pin_prefix,
+         originated_cents: originated_cents,
+         settled_cents: settled_cents,
+         platform_fee_cents: platform_fee_cents,
+         floor_haircut_cents: floor_haircut_cents,
+         admissible_deduction_cents: admissible_deduction_cents,
+         carryforward_cents: carryforward_cents,
+         cwa_issued_epoch_sec: cwa_issued_epoch_sec,
+         return_cutoff_epoch_sec: return_cutoff_epoch_sec,
+         p28_sil_lease_id: p28_sil_lease_id,
+         odrl_policy_oid_hash: odrl_policy_oid_hash,
+         root_seal: root_seal
+       }}
+    end
+  end
+
+  def verify_pccf_v2(_other) do
+    {:error, {:refusal, @pccf_v2_refusal_code, :bad_length}}
+  end
+
+  defp build_pccf_v2_ladder(seed) when is_binary(seed) do
+    rung0 = :crypto.hash(:sha512, seed)
+    rest = Enum.scan(1..(@pccf_v2_ladder_rungs - 1), rung0, fn _idx, prev -> :crypto.hash(:sha512, prev) end)
+    {:ok, IO.iodata_to_binary([rung0 | rest])}
+  end
+
+  defp build_pccf_v2_ladder(rungs) when is_list(rungs) and length(rungs) == @pccf_v2_ladder_rungs do
+    if Enum.all?(rungs, &(is_binary(&1) and byte_size(&1) == 64)) and pccf_v2_ladder_chained?(rungs) do
+      {:ok, IO.iodata_to_binary(rungs)}
+    else
+      {:error, {:refusal, @pccf_v2_refusal_code, :invalid_ladder}}
+    end
+  end
+
+  defp build_pccf_v2_ladder(_other), do: {:error, {:refusal, @pccf_v2_refusal_code, :invalid_ladder}}
+
+  defp pccf_v2_ladder_chained?([rung0 | _] = rungs) when length(rungs) == @pccf_v2_ladder_rungs do
+    rung0 != <<0::512>> and
+      rungs
+      |> Enum.chunk_every(2, 1, :discard)
+      |> Enum.all?(fn [prev, next] -> :crypto.hash_equals(:crypto.hash(:sha512, prev), next) end)
+  end
+
+  defp pccf_v2_ladder_chained?(_), do: false
+
+  defp normalize_pccf_v2_opts(policy) when is_binary(policy), do: normalize_pccf_v2_opts(%{policy: policy})
+
+  defp normalize_pccf_v2_opts(opts) when is_list(opts) do
+    if Keyword.keyword?(opts) do
+      normalize_pccf_v2_opts(Map.new(opts))
+    else
+      {:error, {:refusal, @pccf_v2_refusal_code, :invalid_policy_opts}}
+    end
+  end
+
+  defp normalize_pccf_v2_opts(opts) when is_map(opts) do
+    policy_bin = Map.get(opts, :policy, "")
+    engine_profile = Map.get(opts, :engine_profile, @pccf_v2_engine_charitable_direct)
+    receipt_profile = Map.get(opts, :receipt_profile, @pccf_v2_receipt_phase0)
+    refusal_code = Map.get(opts, :refusal_code, 0)
+    statutory_flags = Map.get(opts, :statutory_flags, 0)
+    calver_epoch_ordinal = Map.get(opts, :calver_epoch_ordinal, @pccf_v2_default_calver_ordinal)
+    cron_raw = Map.get(opts, :cron_tzdb_pin_prefix, "UTC")
+
+    {originated_cents, settled_cents} = resolve_line9_defaults(opts)
+    platform_fee_cents = Map.get(opts, :platform_fee_cents, 0)
+    floor_haircut_cents = Map.get(opts, :floor_haircut_cents, 0)
+    admissible_deduction_cents = Map.get(opts, :admissible_deduction_cents, 0)
+    carryforward_cents = Map.get(opts, :carryforward_cents, 0)
+
+    cwa_issued = Map.get(opts, :cwa_issued_epoch_sec, 0)
+    return_cutoff = Map.get(opts, :return_cutoff_epoch_sec, 0)
+
+    with :ok <- check_bool_opt(is_binary(policy_bin), :invalid_policy_opts),
+         :ok <- check_pccf_v2_profiles(engine_profile, receipt_profile, statutory_flags),
+         :ok <-
+           check_bool_opt(
+             is_integer(refusal_code) and refusal_code >= 0 and refusal_code <= 0xFFFF,
+             :invalid_policy_opts
+           ),
+         :ok <-
+           check_bool_opt(
+             is_integer(calver_epoch_ordinal) and calver_epoch_ordinal >= 0 and
+               calver_epoch_ordinal <= 0xFFFF_FFFF_FFFF_FFFF,
+             :invalid_policy_opts
+           ),
+         {:ok, cron_tzdb_pin_prefix} <- pad_fixed_binary(cron_raw, 24),
+         {:ok, oid_arc_tail} <-
+           resolve_fixed_bytes(Map.get(opts, :oid_arc_tail), 16, fn ->
+             binary_part(:crypto.hash(:sha512, "oid:" <> policy_bin), 0, 16)
+           end),
+         {:ok, p28_sil_lease_id} <-
+           resolve_lease_id(Map.get(opts, :p28_sil_lease_id), policy_bin),
+         {:ok, odrl_policy_oid_hash} <-
+           resolve_fixed_bytes(Map.get(opts, :odrl_policy_oid_hash), 32, fn ->
+             binary_part(:crypto.hash(:sha512, policy_bin), 0, 32)
+           end),
+         :ok <- check_pccf_v2_nonzero_fields(oid_arc_tail, p28_sil_lease_id, odrl_policy_oid_hash),
+         :ok <-
+           check_pccf_v2_conservation(
+             originated_cents,
+             settled_cents,
+             platform_fee_cents,
+             floor_haircut_cents,
+             admissible_deduction_cents,
+             carryforward_cents
+           ),
+         :ok <- check_pccf_v2_timing(cwa_issued, return_cutoff) do
+      {:ok,
+       %{
+         engine_profile: engine_profile,
+         receipt_profile: receipt_profile,
+         refusal_code: refusal_code,
+         statutory_flags: statutory_flags,
+         oid_arc_tail: oid_arc_tail,
+         calver_epoch_ordinal: calver_epoch_ordinal,
+         cron_tzdb_pin_prefix: cron_tzdb_pin_prefix,
+         originated_cents: originated_cents,
+         settled_cents: settled_cents,
+         platform_fee_cents: platform_fee_cents,
+         floor_haircut_cents: floor_haircut_cents,
+         admissible_deduction_cents: admissible_deduction_cents,
+         carryforward_cents: carryforward_cents,
+         cwa_issued_epoch_sec: cwa_issued,
+         return_cutoff_epoch_sec: return_cutoff,
+         p28_sil_lease_id: p28_sil_lease_id,
+         odrl_policy_oid_hash: odrl_policy_oid_hash
+       }}
+    end
+  end
+
+  defp normalize_pccf_v2_opts(_other), do: {:error, {:refusal, @pccf_v2_refusal_code, :invalid_policy_opts}}
+
+  defp check_bool_opt(true, _reason), do: :ok
+  defp check_bool_opt(false, reason), do: {:error, {:refusal, @pccf_v2_refusal_code, reason}}
+
+  defp resolve_line9_defaults(opts) do
+    has_any_line9? =
+      Enum.any?(
+        [
+          :originated_cents,
+          :settled_cents,
+          :platform_fee_cents,
+          :floor_haircut_cents,
+          :admissible_deduction_cents,
+          :carryforward_cents
+        ],
+        &Map.has_key?(opts, &1)
+      )
+
+    if has_any_line9? do
+      {Map.get(opts, :originated_cents, 0), Map.get(opts, :settled_cents, 0)}
+    else
+      {1, 1}
+    end
+  end
+
+  defp pad_fixed_binary(bin, len) when is_binary(bin) and byte_size(bin) <= len do
+    {:ok, bin <> :binary.copy(<<0>>, len - byte_size(bin))}
+  end
+
+  defp pad_fixed_binary(_, _), do: {:error, {:refusal, @pccf_v2_refusal_code, :invalid_policy_opts}}
+
+  defp resolve_fixed_bytes(nil, _len, default_fun), do: {:ok, default_fun.()}
+
+  defp resolve_fixed_bytes(bin, len, _default_fun) when is_binary(bin) and byte_size(bin) == len do
+    {:ok, bin}
+  end
+
+  defp resolve_fixed_bytes(_, _, _), do: {:error, {:refusal, @pccf_v2_refusal_code, :invalid_policy_opts}}
+
+  defp resolve_lease_id(nil, policy_bin) do
+    {:ok, binary_part(:crypto.hash(:sha512, "lease:" <> policy_bin), 0, 16)}
+  end
+
+  defp resolve_lease_id(id, _policy_bin)
+       when is_integer(id) and id >= 0 and id <= 0xFFFF_FFFF_FFFF_FFFF_FFFF_FFFF_FFFF_FFFF do
+    {:ok, <<id::unsigned-little-size(128)>>}
+  end
+
+  defp resolve_lease_id(id, _policy_bin) when is_binary(id) and byte_size(id) == 16, do: {:ok, id}
+  defp resolve_lease_id(_, _), do: {:error, {:refusal, @pccf_v2_refusal_code, :invalid_policy_opts}}
+
+  defp encode_pccf_v2_line8(f) do
+    <<@pccf_v2_magic::binary, @pccf_v2_version::unsigned-little-size(16),
+      f.engine_profile::unsigned-size(8), f.receipt_profile::unsigned-size(8),
+      f.refusal_code::unsigned-little-size(16), f.statutory_flags::unsigned-little-size(16),
+      f.oid_arc_tail::binary-size(16), f.calver_epoch_ordinal::unsigned-little-size(64),
+      f.cron_tzdb_pin_prefix::binary-size(24)>>
+  end
+
+  defp encode_pccf_v2_line9(f) do
+    <<f.originated_cents::unsigned-little-size(128), f.settled_cents::unsigned-little-size(128),
+      f.platform_fee_cents::unsigned-little-size(64), f.floor_haircut_cents::unsigned-little-size(64),
+      f.admissible_deduction_cents::unsigned-little-size(64), f.carryforward_cents::unsigned-little-size(64)>>
+  end
+
+  defp encode_pccf_v2_line10(f) do
+    <<f.cwa_issued_epoch_sec::signed-little-size(64), f.return_cutoff_epoch_sec::signed-little-size(64),
+      f.p28_sil_lease_id::binary-size(16), f.odrl_policy_oid_hash::binary-size(32)>>
+  end
+
+  defp check_pccf_v2_identity(@pccf_v2_magic, @pccf_v2_version), do: :ok
+  defp check_pccf_v2_identity(magic, _version) when magic != @pccf_v2_magic, do: {:error, {:refusal, 0xE607, :bad_magic}}
+  defp check_pccf_v2_identity(_magic, _version), do: {:error, {:refusal, 0xE607, :bad_version}}
+
+  defp check_pccf_v2_root_seal(_body, <<0::512>>), do: {:error, {:refusal, 0xE607, :zero_root_seal}}
+
+  defp check_pccf_v2_root_seal(body, root_seal) do
+    if :crypto.hash_equals(:crypto.hash(:sha512, body), root_seal) do
+      :ok
+    else
+      {:error, {:refusal, @pccf_v2_refusal_code, :bad_root_seal}}
+    end
+  end
+
+  defp check_pccf_v2_ladder(rungs) do
+    if pccf_v2_ladder_chained?(rungs) do
+      :ok
+    else
+      {:error, {:refusal, @pccf_v2_refusal_code, :invalid_ladder}}
+    end
+  end
+
+  defp check_pccf_v2_nonzero_fields(oid_arc_tail, p28_sil_lease_id, odrl_policy_oid_hash) do
+    if oid_arc_tail == <<0::128>> or p28_sil_lease_id == <<0::128>> or
+         odrl_policy_oid_hash == <<0::256>> do
+      {:error, {:refusal, @pccf_v2_refusal_code, :zero_field}}
+    else
+      :ok
+    end
+  end
+
+  defp check_pccf_v2_profiles(engine_profile, receipt_profile, statutory_flags) do
+    cond do
+      engine_profile not in [@pccf_v2_engine_commercial, @pccf_v2_engine_charitable_direct] ->
+        {:error, {:refusal, @pccf_v2_refusal_code, :bad_engine_profile}}
+
+      receipt_profile not in [
+        @pccf_v2_receipt_phase0,
+        @pccf_v2_receipt_cnsa2_nss,
+        @pccf_v2_receipt_eu_nato_hybrid
+      ] ->
+        {:error, {:refusal, @pccf_v2_refusal_code, :bad_receipt_profile}}
+
+      not is_integer(statutory_flags) or statutory_flags < 0 or
+          (statutory_flags &&& bnot(@pccf_v2_statutory_defined_mask)) != 0 ->
+        {:error, {:refusal, @pccf_v2_refusal_code, :bad_statutory_flags}}
+
+      true ->
+        :ok
+    end
+  end
+
+  defp check_pccf_v2_conservation(orig, settled, fee, haircut, deduction, carry)
+       when is_integer(orig) and orig > 0 and is_integer(settled) and settled >= 0 and
+              is_integer(fee) and fee >= 0 and is_integer(haircut) and haircut >= 0 and
+              is_integer(deduction) and deduction >= 0 and is_integer(carry) and carry >= 0 do
+    if settled + fee + haircut + deduction + carry == orig do
+      :ok
+    else
+      {:error, {:refusal, @pccf_v2_refusal_code, :conservation_mismatch}}
+    end
+  end
+
+  defp check_pccf_v2_conservation(_, _, _, _, _, _) do
+    {:error, {:refusal, @pccf_v2_refusal_code, :conservation_mismatch}}
+  end
+
+  defp check_pccf_v2_timing(cwa_issued, return_cutoff)
+       when is_integer(cwa_issued) and is_integer(return_cutoff) and
+              cwa_issued >= -0x8000_0000_0000_0000 and cwa_issued <= 0x7FFF_FFFF_FFFF_FFFF and
+              return_cutoff >= -0x8000_0000_0000_0000 and return_cutoff <= 0x7FFF_FFFF_FFFF_FFFF and
+              return_cutoff >= cwa_issued do
+    :ok
+  end
+
+  defp check_pccf_v2_timing(_, _) do
+    {:error, {:refusal, @pccf_v2_refusal_code, :bad_timing_window}}
+  end
+
+  # ---------------------------------------------------------------------------
   # 2. ABI v2 SHA-512 digest + dispatch boundary
   # ---------------------------------------------------------------------------
 
@@ -260,6 +697,22 @@ defmodule AshGraphLaw.CgapBridge do
     with :ok <- AshGraphLaw.DigestV2.validate_sha512_prefixed(expected_digest) do
       AshGraphLaw.DigestV2.verify_digest(data, expected_digest)
     end
+  end
+
+  @doc """
+  Verifies an ABI v2 digest token via `AshGraphLaw.DigestV2` (`sha512:<128 lowercase hex>` or
+  `ni:///sha-512;<86 base64url>`).
+
+  Refuses 64-hex `sha512:`, legacy 32-byte algorithm prefixes, non-binary tokens (such as
+  `:sha256`), uppercase hex, or all-zero digests with `{:error, {:refusal, 0xE820, reason}}`.
+  """
+  @spec verify_digest_v2(term()) :: :ok | {:error, {:refusal, 0xE820, String.t()}}
+  def verify_digest_v2("ni:///sha-512;" <> _ = uri) do
+    AshGraphLaw.DigestV2.validate_ni_sha512(uri)
+  end
+
+  def verify_digest_v2(digest) do
+    AshGraphLaw.DigestV2.validate_sha512_prefixed(digest)
   end
 
   # ---------------------------------------------------------------------------

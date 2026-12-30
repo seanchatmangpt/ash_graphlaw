@@ -279,4 +279,200 @@ defmodule AshGraphLaw.CgapBridgeTest do
       assert {:error, {:class_out_of_range, 1, 1}} = CgapBridge.decode_oabi_pack(bad_class_pack)
     end
   end
+
+  describe "PccfV2 (768 B reconciled SHA-512 envelope)" do
+    test "exposes 768-byte length and graphlaw/src/pccf.rs cache-line offsets" do
+      assert CgapBridge.pccf_v2_len() == 768
+
+      constants = CgapBridge.pccf_v2_constants()
+      assert constants.pccf_v2_len == 768
+      assert constants.cache_line_bytes == 64
+      assert constants.ladder_rungs == 8
+      assert constants.ladder_len == 512
+      assert constants.off_ladder == 0x000
+      assert constants.off_header == 0x200
+      assert constants.off_bounds == 0x240
+      assert constants.off_deontic == 0x280
+      assert constants.off_root_seal == 0x2C0
+      assert constants.magic == <<"PCCFV2", 0, 0>>
+      assert constants.version == 2
+    end
+
+    test "seals and verifies 768B PccfV2 from payload + policy binary and balanced Line 9 cents" do
+      assert {:ok, default_frame} = CgapBridge.seal_pccf_v2("payload-seed", "urn:oid:2.25.27110004")
+      assert byte_size(default_frame) == 768
+      assert {:ok, default_view} = CgapBridge.verify_pccf_v2(default_frame)
+      assert default_view.originated_cents > 0
+      assert default_view.settled_cents == default_view.originated_cents
+
+      assert {:ok, frame} =
+               CgapBridge.seal_pccf_v2("payload-seed", %{
+                 policy: "urn:oid:2.25.27110004",
+                 engine_profile: 0x01,
+                 originated_cents: 10_000,
+                 settled_cents: 10_000
+               })
+
+      assert byte_size(frame) == 768
+      assert binary_part(frame, 0x200, 8) == <<"PCCFV2", 0, 0>>
+      assert binary_part(frame, 0x208, 2) == <<2::unsigned-little-size(16)>>
+
+      expected_seal = :crypto.hash(:sha512, binary_part(frame, 0, 0x2C0))
+      assert binary_part(frame, 0x2C0, 64) == expected_seal
+
+      assert {:ok, view} = CgapBridge.verify_pccf_v2(frame)
+      assert view.byte_length == 768
+      assert view.magic == <<"PCCFV2", 0, 0>>
+      assert view.version == 2
+      assert view.engine_profile == 0x01
+      assert view.originated_cents == 10_000
+      assert view.settled_cents == 10_000
+      assert length(view.ladder) == 8
+      assert hd(view.ladder) == :crypto.hash(:sha512, "payload-seed")
+      assert view.root_seal == expected_seal
+    end
+
+    test "seals and verifies 768B PccfV2 from explicit 8-rung SHA-512 ladder and Line 8/9/10 options" do
+      rung0 = :crypto.hash(:sha512, "explicit-rung-seed")
+      rungs = [rung0 | Enum.scan(1..7, rung0, fn _idx, prev -> :crypto.hash(:sha512, prev) end)]
+
+      opts = %{
+        policy: "urn:fibo:actus:aporia:02",
+        engine_profile: 0x02,
+        receipt_profile: 0x02,
+        statutory_flags: 0x0003,
+        originated_cents: 1_000_000,
+        settled_cents: 900_000,
+        floor_haircut_cents: 100_000,
+        cwa_issued_epoch_sec: 1_700_000_000,
+        return_cutoff_epoch_sec: 1_700_086_400
+      }
+
+      assert {:ok, frame} = CgapBridge.seal_pccf_v2(rungs, opts)
+      assert byte_size(frame) == 768
+      assert {:ok, view} = CgapBridge.verify_pccf_v2(frame)
+      assert view.ladder == rungs
+      assert view.engine_profile == 0x02
+      assert view.receipt_profile == 0x02
+      assert view.statutory_flags == 0x0003
+      assert view.originated_cents == 1_000_000
+      assert view.settled_cents == 900_000
+      assert view.floor_haircut_cents == 100_000
+      assert view.cwa_issued_epoch_sec == 1_700_000_000
+      assert view.return_cutoff_epoch_sec == 1_700_086_400
+    end
+
+    test "Red Witness: refuses retired 736B PCCf frames with 0xE607 (:retired_736b_pccf)" do
+      raw_736 =
+        <<42::unsigned-little-size(64), :binary.copy(<<0xA1>>, 16)::binary, :binary.copy(<<0>>, 32)::binary,
+          :binary.copy(<<0>>, 8)::binary, :binary.copy(<<0xB3>>, 672)::binary>>
+
+      assert {:ok, sealed_736} = CgapBridge.seal_pccf_envelope(raw_736)
+
+      assert {:error, {:refusal, 0xE607, :retired_736b_pccf}} =
+               CgapBridge.verify_pccf_v2(sealed_736)
+
+      assert {:error, {:refusal, 0xE607, :retired_736b_pccf}} =
+               CgapBridge.verify_pccf_v2(:binary.copy(<<0>>, 736))
+    end
+
+    test "Red Witness: refuses non-768B lengths, 1-byte tamper, wrong magic, and broken ladder/conservation (0xE607)" do
+      assert {:ok, frame} = CgapBridge.seal_pccf_v2("red-witness-seed", "policy")
+
+      assert {:error, {:refusal, 0xE607, :bad_length}} = CgapBridge.verify_pccf_v2(<<0::767*8>>)
+      assert {:error, {:refusal, 0xE607, :bad_length}} = CgapBridge.verify_pccf_v2(<<0::769*8>>)
+      assert {:error, {:refusal, 0xE607, :bad_length}} = CgapBridge.verify_pccf_v2(nil)
+
+      # 1-byte tamper across ladder, magic, version, bounds, deontic, and root seal
+      for idx <- [0, 64, 0x200, 0x208, 0x240, 0x280, 0x2C0, 767] do
+        <<prefix::binary-size(^idx), byte, suffix::binary>> = frame
+        tampered = <<prefix::binary, Bitwise.bxor(byte, 0x01), suffix::binary>>
+        assert {:error, {:refusal, 0xE607, _reason}} = CgapBridge.verify_pccf_v2(tampered)
+      end
+
+      # Zeroed root seal -> :zero_root_seal
+      zero_seal = binary_part(frame, 0, 0x2C0) <> :binary.copy(<<0>>, 64)
+      assert {:error, {:refusal, 0xE607, :zero_root_seal}} = CgapBridge.verify_pccf_v2(zero_seal)
+
+      # Unchained 8-rung list -> :invalid_ladder
+      bad_rungs = List.duplicate(:binary.copy(<<0x11>>, 64), 8)
+      assert {:error, {:refusal, 0xE607, :invalid_ladder}} = CgapBridge.seal_pccf_v2(bad_rungs, "policy")
+
+      # Conservation mismatch -> :conservation_mismatch
+      assert {:error, {:refusal, 0xE607, :conservation_mismatch}} =
+               CgapBridge.seal_pccf_v2("seed", %{originated_cents: 100, settled_cents: 101})
+
+      # Inverted timing window -> :bad_timing_window
+      assert {:error, {:refusal, 0xE607, :bad_timing_window}} =
+               CgapBridge.seal_pccf_v2("seed", %{cwa_issued_epoch_sec: 200, return_cutoff_epoch_sec: 100})
+
+      # engine_profile == 0x00 -> :bad_engine_profile (seal + verify on re-sealed frame)
+      assert {:error, {:refusal, 0xE607, :bad_engine_profile}} =
+               CgapBridge.seal_pccf_v2("seed", %{engine_profile: 0x00, originated_cents: 100, settled_cents: 100})
+
+      bad_engine_frame = reseal_pccf_v2_slice(frame, 0x20A, <<0x00>>)
+      assert {:error, {:refusal, 0xE607, :bad_engine_profile}} = CgapBridge.verify_pccf_v2(bad_engine_frame)
+
+      # All-zero oid_arc_tail, p28_sil_lease_id, odrl_policy_oid_hash -> :zero_field
+      assert {:error, {:refusal, 0xE607, :zero_field}} =
+               CgapBridge.seal_pccf_v2("seed", %{oid_arc_tail: <<0::128>>})
+
+      assert {:error, {:refusal, 0xE607, :zero_field}} =
+               CgapBridge.seal_pccf_v2("seed", %{p28_sil_lease_id: 0})
+
+      assert {:error, {:refusal, 0xE607, :zero_field}} =
+               CgapBridge.seal_pccf_v2("seed", %{odrl_policy_oid_hash: <<0::256>>})
+
+      for {off, len} <- [{0x210, 16}, {0x290, 16}, {0x2A0, 32}] do
+        zeroed_frame = reseal_pccf_v2_slice(frame, off, :binary.copy(<<0>>, len))
+        assert {:error, {:refusal, 0xE607, :zero_field}} = CgapBridge.verify_pccf_v2(zeroed_frame)
+      end
+
+      # originated_cents == 0 -> :conservation_mismatch (seal + verify on re-sealed frame)
+      assert {:error, {:refusal, 0xE607, :conservation_mismatch}} =
+               CgapBridge.seal_pccf_v2("seed", %{originated_cents: 0, settled_cents: 0})
+
+      zero_orig_frame = reseal_pccf_v2_slice(frame, 0x240, :binary.copy(<<0>>, 64))
+      assert {:error, {:refusal, 0xE607, :conservation_mismatch}} = CgapBridge.verify_pccf_v2(zero_orig_frame)
+    end
+  end
+
+  describe "verify_digest_v2/1 (ABI v2 delegation)" do
+    test "accepts full 128-hex lowercase sha512: and canonical ni:///sha-512; digests" do
+      sha_digest = CgapBridge.sha512_digest("v2-digest-subject")
+      ni_digest = AshGraphLaw.DigestV2.ni_sha512("v2-digest-subject")
+
+      assert :ok == CgapBridge.verify_digest_v2(sha_digest)
+      assert :ok == CgapBridge.verify_digest_v2(ni_digest)
+    end
+
+    test "Red Witness: refuses 64-hex sha512:, legacy prefixes, :sha256, uppercase, and zero digests with 0xE820" do
+      assert {:error, {:refusal, 0xE820, _}} =
+               CgapBridge.verify_digest_v2("sha512:" <> String.duplicate("a", 64))
+
+      assert {:error, {:refusal, 0xE820, _}} =
+               CgapBridge.verify_digest_v2("md5:" <> String.duplicate("a", 32))
+
+      assert {:error, {:refusal, 0xE820, _}} = CgapBridge.verify_digest_v2(:sha256)
+
+      assert {:error, {:refusal, 0xE820, _}} =
+               CgapBridge.verify_digest_v2("sha256:" <> String.duplicate("a", 64))
+
+      assert {:error, {:refusal, 0xE820, _}} =
+               CgapBridge.verify_digest_v2("sha512:" <> String.duplicate("A", 128))
+
+      assert {:error, {:refusal, 0xE820, _}} =
+               CgapBridge.verify_digest_v2("sha512:" <> String.duplicate("0", 128))
+
+      assert {:error, {:refusal, 0xE820, _}} = CgapBridge.verify_digest_v2(nil)
+    end
+  end
+
+  defp reseal_pccf_v2_slice(frame, offset, replacement) do
+    len = byte_size(replacement)
+    body = binary_part(frame, 0, 0x2C0)
+    <<prefix::binary-size(^offset), _old::binary-size(^len), suffix::binary>> = body
+    patched_body = <<prefix::binary, replacement::binary, suffix::binary>>
+    patched_body <> :crypto.hash(:sha512, patched_body)
+  end
 end

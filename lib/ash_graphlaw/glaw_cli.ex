@@ -1,7 +1,7 @@
 defmodule AshGraphLaw.GlawCli do
   @moduledoc """
-  Direct BEAM membrane over `glaw` (`v26.12.29`, ABI v2
-  `ni:///sha-512;`, 39 registry ops, 15 `clap-noun-verb` commands).
+  Direct BEAM membrane over `glaw` (`v26.12.28` / `graphlaw 26.12.29`, ABI v2
+  `sha512:`, 39 registry ops, 17 registry commands across 11 nouns + `worker`).
 
   Resolves the `glaw` executable from `:bin` opt, `GLAW_BIN`, `PATH`
   (`System.find_executable("glaw")`), and last-resort `@default_bin`.
@@ -63,6 +63,10 @@ defmodule AshGraphLaw.GlawCli do
   def sql_eval(turtle_path, setup_sql, opts \\ [])
       when is_binary(turtle_path) and is_binary(setup_sql),
       do: exec(["sql", "eval", "--turtle", turtle_path, "--setup", setup_sql], opts)
+
+  @spec blackboard_verify(String.t(), keyword()) :: {:ok, map()} | {:error, term()}
+  def blackboard_verify(slab_path, opts \\ []) when is_binary(slab_path),
+    do: exec(["blackboard", "verify", "--input", slab_path], opts)
 
   @spec ring_verify(String.t(), keyword()) :: {:ok, map()} | {:error, term()}
   def ring_verify(dir_path, opts \\ []) when is_binary(dir_path),

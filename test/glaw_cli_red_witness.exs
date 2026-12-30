@@ -27,30 +27,33 @@ IO.puts("PASS DigestV2 (2 pos, 4 rw)")
 {:ok, ver} = GlawCli.version()
 {:ok, schema} = GlawCli.registry_schema()
 true = is_map(ver) and is_map(schema)
-IO.puts("PASS GlawCli.version + registry_schema")
+true = ver["sha512_abi_v2"] == true
+true = schema["digest_scheme"] == "sha512:"
+IO.puts("PASS GlawCli.version + registry_schema (sha512_abi_v2=true)")
 
 # 3. GlawCli live RDF parse + canon against yoga-ecosystem declarative strata
 tbox = "/Users/sac/yoga-ecosystem/declarative/00_tbox_anthropometry.ttl"
 {:ok, parsed} = GlawCli.rdf_parse(tbox, "turtle")
 true = parsed["quad_count"] == 62
-:ok = DigestV2.validate_ni_sha512(parsed["digest_ni_sha512"])
+:ok = DigestV2.validate_sha512_prefixed(parsed["digest_sha512"])
 
 {:ok, sealed} = GlawCli.seal_digest(tbox)
-:ok = DigestV2.validate_ni_sha512(sealed["digest_ni_sha512"])
-IO.puts("PASS GlawCli.rdf_parse + seal_digest (ni:///sha-512;)")
+:ok = DigestV2.validate_sha512_prefixed(sealed["digest_sha512"])
+IO.puts("PASS GlawCli.rdf_parse + seal_digest (sha512:)")
 
 # 4. GlawCli live SQL-in-RDF compile + eval
 ast = "/Users/sac/yoga-ecosystem/declarative/03_moment_sum_ast.ttl"
 {:ok, compiled} = GlawCli.sql_compile(ast)
 true = compiled["status"] == "compiled"
-:ok = DigestV2.validate_ni_sha512(compiled["digest_ni_sha512"])
+:ok = DigestV2.validate_sha512_prefixed(compiled["digest_sha512"])
 
 setup =
   "CREATE TABLE v_distal_segment_frames (frame_id VARCHAR, joint_iri VARCHAR, moment_x_nm DOUBLE, moment_z_nm DOUBLE); INSERT INTO v_distal_segment_frames VALUES ('f1', 'UBERON_0002414', 90.0, 25.0), ('f1', 'UBERON_0002414', 40.0, 15.0);"
 
 {:ok, evald} = GlawCli.sql_eval(ast, setup)
 true = evald["status"] == "evaluated" and evald["rows_emitted"] == 1
-IO.puts("PASS GlawCli.sql_compile + sql_eval (rows_emitted=1)")
+:ok = DigestV2.validate_sha512_prefixed(evald["digest_sha512"])
+IO.puts("PASS GlawCli.sql_compile + sql_eval (rows_emitted=1, sha512:)")
 
 # 5. Red witness: policy_check refuses blank node (0xE880)
 tmp_bnode = "/tmp/agl_bnode_rw.ttl"
@@ -82,5 +85,63 @@ after
 end
 
 IO.puts("PASS RW GlawCli.ring_verify empty ledger refusal")
+
+# 7. GlawCli.blackboard_verify positive (192B GLAWARRW v2) + Red Witnesses (0xE811)
+bb_payload = "ash-graphlaw-blackboard-v2"
+bb_payload_len = byte_size(bb_payload)
+bb_total_len = 192 + bb_payload_len + 64
+bb_triples_digest = :crypto.hash(:sha512, "ash-graphlaw-triples-witness")
+bb_columnar_digest = :crypto.hash(:sha512, bb_payload)
+
+bb_valid_frame =
+  <<"GLAWARRW", 0x0002::little-unsigned-16, 0x0004::little-unsigned-16,
+    1::little-unsigned-32, 192::little-unsigned-32,
+    bb_payload_len::little-unsigned-64, bb_total_len::little-unsigned-64,
+    bb_triples_digest::binary-size(64), bb_columnar_digest::binary-size(64),
+    0::size(28)-unit(8), bb_payload::binary, 0::size(64)-unit(8)>>
+
+<<bb_prefix::binary-size(16), _bb_off::binary-size(4), bb_rest::binary>> = bb_valid_frame
+bb_offset_128_frame = <<bb_prefix::binary, 128::little-unsigned-32, bb_rest::binary>>
+bb_short_128_slab = binary_part(bb_valid_frame, 0, 128)
+
+<<bb_hdr::binary-size(192), bb_first_byte, bb_tail::binary>> = bb_valid_frame
+bb_tampered_frame = <<bb_hdr::binary, Bitwise.bxor(bb_first_byte, 1), bb_tail::binary>>
+
+uniq = System.unique_integer([:positive])
+tmp_bb_ok = Path.join(System.tmp_dir!(), "agl_bb_ok_#{uniq}.bin")
+tmp_bb_128_off = Path.join(System.tmp_dir!(), "agl_bb_128_off_#{uniq}.bin")
+tmp_bb_128_short = Path.join(System.tmp_dir!(), "agl_bb_128_short_#{uniq}.bin")
+tmp_bb_tampered = Path.join(System.tmp_dir!(), "agl_bb_tampered_#{uniq}.bin")
+
+try do
+  File.write!(tmp_bb_ok, bb_valid_frame)
+  File.write!(tmp_bb_128_off, bb_offset_128_frame)
+  File.write!(tmp_bb_128_short, bb_short_128_slab)
+  File.write!(tmp_bb_tampered, bb_tampered_frame)
+
+  {:ok, bb_ok} = GlawCli.blackboard_verify(tmp_bb_ok)
+  true = bb_ok["status"] == "verified"
+  true = bb_ok["schema_version"] == 2
+  true = bb_ok["payload_byte_len"] == bb_payload_len
+  true = bb_ok["total_byte_len"] == bb_total_len
+  :ok = DigestV2.validate_sha512_prefixed(bb_ok["triples_digest_sha512"])
+  :ok = DigestV2.validate_sha512_prefixed(bb_ok["columnar_digest_sha512"])
+
+  {:error, {:glaw_refused, c1, m1}} = GlawCli.blackboard_verify(tmp_bb_128_off)
+  true = is_integer(c1) and c1 != 0 and String.contains?(m1, "0xE811")
+
+  {:error, {:glaw_refused, c2, m2}} = GlawCli.blackboard_verify(tmp_bb_128_short)
+  true = is_integer(c2) and c2 != 0 and String.contains?(m2, "0xE811")
+
+  {:error, {:glaw_refused, c3, m3}} = GlawCli.blackboard_verify(tmp_bb_tampered)
+  true = is_integer(c3) and c3 != 0 and String.contains?(m3, "0xE811")
+after
+  File.rm(tmp_bb_ok)
+  File.rm(tmp_bb_128_off)
+  File.rm(tmp_bb_128_short)
+  File.rm(tmp_bb_tampered)
+end
+
+IO.puts("PASS GlawCli.blackboard_verify (1 pos 192B, 3 rw: 128B offset/short + tampered)")
 
 IO.puts("ALL_ASH_GRAPHLAW_GLAW_ABI_V2_COURTS_PASSED")
